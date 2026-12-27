@@ -1,0 +1,121 @@
+/* Match only our native modal stack. Closing the last modal restores the
+   consumer's scrolling rules and position without changing inline styles. */
+:root:has(dialog.zui-dialog:modal) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+.zui-dialog {
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 0;
+  width: min(38rem, 94vw);
+  height: fit-content;
+  max-width: 100%;
+  max-height: 100dvh;
+  border-radius: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-zui-field-border);
+  background: var(--color-zui-bg);
+  color: var(--color-zui-fg);
+  font: 400 var(--text-zui-ui-label)/1.5 var(--font-zui-sans);
+  overflow-wrap: anywhere;
+}
+.zui-dialog::backdrop {
+  background: rgb(19 17 15/0.46);
+}
+.zui-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.zui-dialog[open]:not(:modal) {
+  z-index: 10;
+}
+.zui-dialog > header,
+.zui-dialog > footer {
+  display: flex;
+  gap: var(--spacing-zui-ui-group);
+  align-items: center;
+  flex: none;
+  padding: var(--spacing-zui-ui-item);
+  background: var(--color-zui-panel);
+}
+.zui-dialog > header {
+  border-bottom: 1px solid var(--color-zui-border);
+}
+.zui-dialog > header h2 {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  font: 400 1rem/1.5 var(--font-zui-sans);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.zui-dialog > footer {
+  justify-content: end;
+}
+.zui-dialog-body {
+  padding: var(--spacing-zui-ui-inset);
+  min-height: 0;
+  overflow: auto;
+  flex: auto;
+  overscroll-behavior: contain;
+}
+.zui-dialog :is([data-close], [data-handle]) {
+  flex: none;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  font: inherit;
+  border-radius: var(--radius-zui-action);
+  width: max(var(--size-zui-ui-control), var(--size-zui-ui-touch));
+  height: max(var(--size-zui-ui-control), var(--size-zui-ui-touch));
+}
+.zui-dialog :is([data-close], [data-handle]):hover {
+  background: var(--color-zui-hover);
+}
+.zui-dialog [data-handle] {
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+.zui-dialog [data-handle="move"]:active {
+  cursor: grabbing;
+}
+.zui-dialog [data-handle="resize"] {
+  cursor: nwse-resize;
+}
+.zui-dialog [data-handle] svg {
+  width: 1.35em;
+  height: 1.35em;
+  pointer-events: none;
+}
+.zui-dialog[data-maximized] {
+  width: 100%;
+  height: 100dvh;
+}
+@media (max-width: 37rem), (max-height: 25rem) {
+  /* Keep a focused grip in the focus tree until fit() hands off to Close.
+     Otherwise a style flush can blur it before the resize event arrives. */
+  .zui-dialog [data-handle]:not(:focus),
+  .zui-dialog > footer:not(:focus-within) {
+    display: none;
+  }
+  .zui-dialog:not([data-maximized]) {
+    width: min(38rem, 90vw);
+    max-height: 96dvh;
+  }
+}
+.zui-dialog-options {
+  margin: auto;
+  padding: var(--spacing-zui-ui-inset);
+  color: var(--color-zui-fg);
+  background: var(--color-zui-panel);
+  border: 1px solid var(--color-zui-field-border);
+}
