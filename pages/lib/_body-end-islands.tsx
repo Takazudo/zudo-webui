@@ -59,11 +59,19 @@ function keepChapterAnchor() {
   function release() {
     observer.disconnect();
     position = undefined;
+    document.documentElement.removeAttribute("data-zui-chapter-pinned");
   }
   // Release at the time the reader scrolls. A later resize may clamp the
   // new reading position to the very same page bottom.
   document.addEventListener("scroll", () => {
     if (position !== undefined && !stillPinned()) release();
+  });
+  document.addEventListener("focusin", () => {
+    if (
+      position !== undefined &&
+      !document.querySelector(":target")?.contains(document.activeElement)
+    )
+      release();
   });
   function remember(reload = false) {
     release();
@@ -77,6 +85,7 @@ function keepChapterAnchor() {
         Math.abs(offset(heading)) < heading.getBoundingClientRect().height / 2)
     ) {
       position = scrollY;
+      document.documentElement.setAttribute("data-zui-chapter-pinned", "");
       observer.observe(heading);
     }
   }

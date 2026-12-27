@@ -164,12 +164,14 @@ test("reading away from a fragment preserves keyboard focus and scroll intent", 
     await page.keyboard.press("Tab");
   const wrap = page.locator(".code-btn-wrap").first();
   await expect(wrap).toBeFocused();
+  await expect(page.locator("html")).toHaveCSS("overflow-anchor", "auto");
   await expect(page.locator(".code-buttons").first()).toHaveCSS("opacity", "1");
   await page.keyboard.press("Space");
   await expect(wrap).toHaveAttribute("aria-pressed", "true");
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.setViewportSize(desktop);
   await expect(wrap).toBeFocused();
+  await expect(page.locator("html")).toHaveCSS("overflow-anchor", "auto");
 
   await page.evaluate(() => new Promise(requestAnimationFrame));
   expect(await page.evaluate(() => scrollY)).toBe(0);
@@ -266,4 +268,56 @@ test("manual scrolling releases the long chapter before reflow", async ({
       .locator("#tree")
       .evaluate((el) => el.getBoundingClientRect().bottom),
   ).toBeLessThan(0);
+});
+
+const tablet = { width: 1073, height: 900 };
+for (const colorScheme of ["light", "dark"] as const) {
+  for (const root of [16, 20, 24]) {
+    test(`tablet chapter resize at ${root}px in ${colorScheme}`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme });
+      await page.addInitScript((size) => {
+        document.addEventListener("DOMContentLoaded", () => {
+          document.documentElement.style.fontSize = size + "px";
+        });
+      }, root);
+      for (const query of ["", "?long"]) {
+        await page.setViewportSize(tablet);
+        await page.goto(chapter + query + "#tree");
+        await expectHeading(page);
+        await page.setViewportSize(desktop);
+        await expectHeading(page);
+        const delta = await page
+          .locator("#tree")
+          .evaluate(
+            (el) =>
+              el.getBoundingClientRect().top -
+              parseFloat(getComputedStyle(el).scrollMarginTop),
+          );
+        expect(Math.abs(delta)).toBeLessThanOrEqual(1);
+      }
+    });
+  }
+}
+
+test("tablet resize retains fragment focus and releases on reader scroll", async ({
+  page,
+}) => {
+  await page.setViewportSize(tablet);
+  await page.goto(chapter + "#tree");
+  await expectHeading(page);
+  await page.keyboard.press("Tab");
+  const link = page.locator("#tree a");
+  await expect(link).toBeFocused();
+  await page.setViewportSize(desktop);
+  await expectHeading(page);
+  await expect(link).toBeFocused();
+  await page.mouse.move(720, 450);
+  await page.mouse.wheel(0, 200);
+  await expect(link).not.toBeInViewport();
+  await expect(page.locator("html")).toHaveCSS("overflow-anchor", "auto");
+  await page.setViewportSize(tablet);
+  await expect(link).toBeFocused();
+  await expect(link).not.toBeInViewport();
 });

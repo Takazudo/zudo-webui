@@ -236,6 +236,12 @@ html:root {
 .sg-code-panel .sg-copy-btn svg {
   flex-shrink: 0;
 }
+/* While following a chapter fragment, let its heading be the only scroll
+   anchor. Native anchoring can otherwise move the viewport before the
+   resize observer sees the sidebar reflow. */
+:root[data-zui-chapter-pinned] {
+  overflow-anchor: none;
+}
 /* The package's default offset matches 5rem at a 16px root. Keep the
    clearance when the sticky header grows with the reader's font size. */
 :root:not(:has([data-sg-engine-route]))
