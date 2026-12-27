@@ -164,3 +164,64 @@ for (const mode of ["light", "dark"] as const) {
     },
   );
 }
+
+// A 390px-wide display at 200% browser zoom has a 195px CSS viewport.
+test.describe("narrow workbench", () => {
+  test.use({ viewport: { width: 195, height: 422 }, deviceScaleFactor: 2 });
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() =>
+      document.addEventListener("DOMContentLoaded", () => {
+        document.documentElement.style.fontSize = "24px";
+      }),
+    );
+    await page.goto("/components/density/");
+    await expect(
+      page.frameLocator("iframe").first().locator("html"),
+    ).toHaveAttribute("data-sg-preview-hydrated", "1");
+    await page.evaluate(() => document.fonts.ready);
+  });
+  test("Copy keeps its full icon and touch target inside the panel", async ({
+    page,
+  }) => {
+    const copy = page.locator(".sg-copy-btn").first();
+    await expect(copy).toBeVisible();
+    const box = await copy.evaluate((el) => {
+      const rect = el.getBoundingClientRect();
+      return {
+        width: rect.width,
+        height: rect.height,
+        right: rect.right,
+        icon: el.querySelector("svg")!.getBoundingClientRect().width,
+        scroll: document.documentElement.scrollWidth,
+      };
+    });
+    expect.soft(box.scroll).toBe(195);
+    expect.soft(box.right).toBeLessThanOrEqual(195);
+    expect.soft(box.icon).toBeGreaterThanOrEqual(14);
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+  });
+  test("Density actions fit the narrow preview at the full touch floor", async ({
+    page,
+  }) => {
+    const frame = page.frameLocator("iframe").first();
+    const sample = frame.locator(".zui-sample");
+    await expect(sample.locator(".zui-action")).toHaveCount(2);
+    const bounds = await sample.evaluate(async (el) => {
+      await document.fonts.ready;
+      return {
+        width: innerWidth,
+        scroll: document.documentElement.scrollWidth,
+        actions: [...el.querySelectorAll(".zui-action")].map((a) =>
+          a.getBoundingClientRect().toJSON(),
+        ),
+      };
+    });
+    expect(bounds.width).toBeLessThanOrEqual(85);
+    expect(bounds.scroll).toBe(bounds.width);
+    for (const a of bounds.actions) {
+      expect(a.left).toBeGreaterThanOrEqual(0);
+      expect(a.right).toBeLessThanOrEqual(bounds.width);
+      expect(Math.min(a.width, a.height)).toBeGreaterThanOrEqual(44);
+    }
+  });
+});
