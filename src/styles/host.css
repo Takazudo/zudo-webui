@@ -228,6 +228,13 @@ html:root {
   font-size: 1.45rem;
   line-height: 1.5;
 }
+/* The package's default offset matches 5rem at a 16px root. Keep the
+   clearance when the sticky header grows with the reader's font size. */
+:root:not(:has([data-sg-engine-route]))
+  article.zd-content
+  :is(h1, h2, h3, h4, h5, h6)[id] {
+  scroll-margin-top: max(var(--zd-header-h), 5rem);
+}
 /* The package reuses Wind utilities for links and filled actions. Bind
    only the relevant chrome elements, leaving the shared utilities intact. */
 :root:not(:has([data-sg-engine-route]))

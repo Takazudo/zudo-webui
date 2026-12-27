@@ -190,3 +190,20 @@ test("a small manual scroll releases the pinned heading", async ({ page }) => {
   );
   expect(await page.evaluate(() => scrollY)).toBe(target);
 });
+
+test("enlarged chapter headings clear the scaled sticky header", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    document.addEventListener("DOMContentLoaded", () => {
+      document.documentElement.style.fontSize = "24px";
+    });
+  });
+  await page.goto(chapter + "#tree");
+  await expect(page.locator("html")).toHaveCSS("font-size", "24px");
+  await expectHeading(page);
+  await page.setViewportSize(desktop);
+  await expectHeading(page);
+  await page.reload();
+  await expectHeading(page);
+});
