@@ -1,0 +1,96 @@
+:root:not([data-theme]) {
+  color-scheme: light dark;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+}
+[data-theme="light"] {
+  color-scheme: light;
+}
+[data-theme="system"] {
+  color-scheme: light dark;
+}
+
+[data-density="compact"] {
+  --size-zui-ui-control: 1.75rem;
+  --size-zui-ui-row: 2rem;
+  --spacing-zui-ui-item: 0.25rem;
+  --spacing-zui-ui-group: 0.5rem;
+  --spacing-zui-ui-inset: 0.75rem;
+}
+[data-density="standard"] {
+  --size-zui-ui-control: 2.25rem;
+  --size-zui-ui-row: 2.5rem;
+  --spacing-zui-ui-item: 0.375rem;
+  --spacing-zui-ui-group: 0.75rem;
+  --spacing-zui-ui-inset: 1rem;
+}
+@media (pointer: coarse) {
+  :root {
+    --size-zui-ui-touch: 44px;
+  }
+}
+/* Bind component values at use so nested regions see their local roles. */
+.zui-ui,
+.zui-sample,
+.zui-action,
+[data-density] {
+  font: 400 var(--text-zui-ui-label)/1.5 var(--font-zui-sans);
+  color: var(--color-zui-fg);
+  overflow-wrap: anywhere;
+}
+.zui-prose {
+  font: 400 var(--text-zui-prose-body)/var(--leading-zui-prose-body)
+    var(--font-zui-sans);
+  color: var(--color-zui-fg);
+  background: var(--color-zui-document);
+}
+.zui-prose > :is(h1, h2, h3) {
+  font: 400 1.38em/1.5 var(--font-zui-display);
+}
+.zui-prose > * + * {
+  margin-block-start: var(--spacing-zui-prose-paragraph);
+}
+.zui-canvas {
+  background: var(--color-zui-canvas);
+  color: var(--color-zui-fg);
+}
+.zui-sample {
+  display: grid;
+  gap: var(--spacing-zui-ui-group);
+  justify-items: start;
+  background: var(--color-zui-panel);
+  padding: var(--spacing-zui-ui-inset);
+}
+.zui-sample > article {
+  padding: var(--spacing-zui-ui-inset);
+  width: 100%;
+  min-width: 0;
+}
+.zui-action {
+  --zui-action-height: max(
+    var(--size-zui-ui-control),
+    var(--size-zui-ui-touch)
+  );
+  --zui-action-fill: var(--color-zui-primary);
+  background: var(--zui-action-fill);
+  color: var(--color-zui-on-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-zui-ui-item);
+  min-block-size: var(--zui-action-height);
+  min-inline-size: var(--size-zui-ui-touch);
+  padding-inline: 0.75em;
+  text-decoration: none;
+  border-radius: var(--radius-zui-action);
+  max-inline-size: 100%;
+}
+.zui-action:hover {
+  background: var(--color-zui-primary-hover);
+}
+:is(.zui-ui, .zui-sample, .zui-prose) :focus-visible,
+.zui-action:focus-visible {
+  outline: 0.15rem solid var(--color-zui-focus);
+  outline-offset: 0.15rem;
+}

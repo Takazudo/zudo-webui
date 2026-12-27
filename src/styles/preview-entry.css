@@ -1,0 +1,9 @@
+@layer zw-reset;
+/* The global sheet supplies the local font files in both documents. */
+@import "./public.css";
+
+:root[data-sg-preview-doc] body {
+  background: var(--color-zui-bg);
+  color: var(--color-zui-fg);
+  font-family: var(--font-zui-sans);
+}

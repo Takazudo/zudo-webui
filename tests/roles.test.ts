@@ -1,0 +1,106 @@
+import { test, expect } from "vitest";
+import { readFileSync } from "node:fs";
+import { names } from "../src/styleguide/inputs.mjs";
+import * as manifest from "../src/styleguide/token-manifest";
+import { bindPortalScope } from "../src/config/portal";
+
+const raw = readFileSync("src/styles/ui-tokens.css", "utf8");
+const vars = new Map(
+  Array.from(
+    raw.matchAll(/(--[\w-]+):\s*([^;]+);/g),
+    (m) => [m[1], m[2]] as const,
+  ),
+);
+test("every base declaration appears once in the dashboard", () => {
+  const rows = [
+    ...manifest.UI_PALETTE_COLORS,
+    ...manifest.UI_COLOR_TOKENS,
+    ...manifest.UI_SPACING_TOKENS,
+    ...manifest.UI_FONT_TOKENS,
+    ...manifest.UI_SIZE_TOKENS,
+  ];
+  expect(rows.map((row) => row.cssVar).sort()).toEqual([...names].sort());
+  expect(names.length).toBe(vars.size);
+  expect(names.length).toBeGreaterThan(100);
+});
+
+function luminance(hex: string) {
+  const [r, g, b] = [1, 3, 5]
+    .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+for (const theme of ["light", "dark"]) {
+  function resolve(name: string): string {
+    const value = vars.get(name)!;
+    if (value.startsWith("#")) return value;
+    const refs = Array.from(value.matchAll(/var\((--[\w-]+)\)/g), (m) => m[1]);
+    return resolve(refs.at(theme === "dark" ? -1 : 0)!);
+  }
+  function contrast(a: string, b: string) {
+    const [lo, hi] = [a, b]
+      .map((role) => luminance(resolve("--color-zui-" + role)))
+      .sort((x, y) => x - y);
+    return (hi + 0.05) / (lo + 0.05);
+  }
+  const pairs = [
+    ...[
+      "default",
+      "busy",
+      "neutral",
+      "progress",
+      "disabled",
+      "info",
+      "success",
+      "warning",
+      "danger",
+      "error",
+    ].map((role) => [role, role + "-bg"]),
+    ...["primary", "unread", "selection", "destructive"].map((role) => [
+      "on-" + role,
+      role,
+    ]),
+    ["on-primary", "primary-hover"],
+    ["on-destructive", "destructive-hover"],
+    ...["bg", "panel", "document", "canvas"].flatMap((bg) =>
+      ["fg", "muted", "link"].map((role) => [role, bg]),
+    ),
+    ...["hover", "pressed", "selection"].map((bg) => ["fg", bg]),
+  ];
+  test.each(pairs)(theme + " text %s / %s", (a, b) =>
+    expect(contrast(a, b)).toBeGreaterThanOrEqual(4.5),
+  );
+  const edges = ["bg", "panel", "selection"].flatMap((bg) =>
+    ["field-border", "focus", "primary"].map((role) => [role, bg]),
+  );
+  test.each(edges)(theme + " control %s / %s", (a, b) =>
+    expect(contrast(a, b)).toBeGreaterThanOrEqual(3),
+  );
+  console.log(
+    theme,
+    "minimum text and boundary contrast",
+    ...[pairs, edges].map((list) =>
+      Math.min(...list.map(([a, b]) => contrast(a, b))).toFixed(3),
+    ),
+  );
+}
+test("portal reads theme and density independently, tracks changes and restores the target", async () => {
+  const parent = document.createElement("section"),
+    opener = document.createElement("button"),
+    target = document.createElement("dialog");
+  parent.dataset.theme = "dark";
+  opener.dataset.density = "compact";
+  target.dataset.theme = "light";
+  parent.append(opener);
+  const dispose = bindPortalScope(opener, target);
+  expect(target.dataset.theme).toBe("dark");
+  expect(target.dataset.density).toBe("compact");
+  parent.dataset.theme = "light";
+  opener.dataset.density = "standard";
+  await new Promise((done) => setTimeout(done, 10));
+  expect(target.dataset.theme).toBe("light");
+  expect(target.dataset.density).toBe("standard");
+  dispose();
+  expect(target.dataset.density).toBeUndefined();
+  expect(target.dataset.theme).toBe("light");
+});

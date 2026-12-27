@@ -1,0 +1,165 @@
+html:root {
+  font-size: 100%;
+}
+:root:not([data-sg-preview-doc]) {
+  --zd-bg: var(--color-zui-bg);
+  --zd-fg: var(--color-zui-fg);
+  --zd-surface: var(--color-zui-panel);
+  --zd-border: var(--color-zui-border);
+  --zd-muted: var(--color-zui-muted);
+  --zd-accent: var(--color-zui-link);
+  --zdc-chrome-font: var(--font-zui-sans);
+  --zdc-doc-title-font: var(--font-zui-display);
+  --zdc-doc-title-weight: 400;
+  --zdc-doc-prose-font: var(--font-zui-sans);
+  --sg-bg: var(--color-zui-bg);
+  --sg-surface: var(--color-zui-panel);
+  --sg-surface-2: var(--color-zui-selection);
+  --sg-fg: var(--color-zui-fg);
+  --sg-muted: var(--color-zui-muted);
+  --sg-border: var(--color-zui-border);
+  --sg-border-strong: var(--color-zui-field-border);
+  --sg-focus: var(--color-zui-focus);
+  --sg-accent: var(--color-zui-primary);
+  --sg-on-accent: var(--color-zui-on-primary);
+}
+.zui-home {
+  background: var(--color-zui-bg);
+  min-height: 100dvh;
+}
+.zui-home header,
+.zui-home nav,
+.zui-brand,
+.zui-home nav a {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--spacing-zui-ui-group);
+}
+.zui-home header {
+  padding: 0.75rem 4%;
+  justify-content: space-between;
+  background: var(--color-zui-panel);
+  border-bottom: 1px solid var(--color-zui-border);
+}
+.zui-brand {
+  font: 400 1.5rem/1.4 var(--font-zui-display);
+  color: var(--color-zui-primary);
+}
+.zui-home main {
+  width: min(92%, 64rem);
+  margin-inline: auto;
+  padding-block: 3rem;
+}
+.zui-home h1 {
+  font: 400 clamp(1.65rem, 3.25vw, 2.25rem)/1.45 var(--font-zui-display);
+  margin-block-end: 0.5em;
+}
+.zui-home nav {
+  margin-block: 1.5rem;
+}
+.zui-home nav a {
+  color: var(--color-zui-link);
+  min-height: max(var(--size-zui-ui-control), var(--size-zui-ui-touch));
+  gap: var(--spacing-zui-ui-item);
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+.zui-symbol svg {
+  display: block;
+  width: 1.2em;
+  height: 1.2em;
+}
+:root:not(:has([data-sg-engine-route])) article.zd-content {
+  font: 400 var(--text-zui-prose-body)/var(--leading-zui-prose-body)
+    var(--font-zui-sans);
+}
+:root:not(:has([data-sg-engine-route]))
+  article.zd-content
+  > :is(h1, h2, h3, h4) {
+  font-family: var(--font-zui-display);
+  font-weight: 400;
+}
+:root:not(:has([data-sg-engine-route])) article.zd-content > p {
+  font: inherit;
+  margin-block: var(--spacing-zui-prose-paragraph) 0;
+}
+.zui-home header button {
+  min-inline-size: max(var(--size-zui-ui-control), var(--size-zui-ui-touch));
+  min-block-size: max(var(--size-zui-ui-control), var(--size-zui-ui-touch));
+  color: var(--color-zui-fg);
+}
+.zui-home .zui-demo {
+  border: 1px solid var(--color-zui-border);
+  min-width: 0;
+}
+.zui-home .zui-demo > div > h2 {
+  font: 400 1.125rem/1.5 var(--font-zui-sans);
+}
+.zui-demo > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--color-zui-border);
+}
+.zui-demo label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  min-height: max(var(--size-zui-ui-touch), var(--size-zui-ui-control));
+}
+.zui-demo input {
+  appearance: auto;
+  accent-color: var(--color-zui-primary);
+  width: 1.1em;
+  height: 1.1em;
+}
+.zui-demo fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.zui-home nav {
+  display: grid;
+  gap: 0;
+}
+.zui-home nav a {
+  padding-block: 0.875rem;
+  gap: 0.75em;
+  font-size: 1rem;
+  border-block-start: 1px solid var(--color-zui-border);
+  text-decoration: none;
+}
+.zui-home nav a:last-child {
+  border-block-end: 1px solid var(--color-zui-border);
+}
+.zui-home nav a:hover {
+  text-decoration: underline;
+}
+.zui-home main {
+  display: grid;
+  gap: 2rem;
+}
+.zui-home main > div {
+  min-width: 0;
+}
+.zui-caption {
+  color: var(--color-zui-muted);
+  margin-block: 0.9rem;
+  line-height: 1.75;
+}
+@media (min-width: 55em) {
+  .zui-home main {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    padding-block: 5rem;
+  }
+}
+@media (min-width: 67em) {
+  .zui-home main {
+    gap: 4rem;
+  }
+}
