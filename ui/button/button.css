@@ -1,0 +1,67 @@
+.zui-button {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: 400 var(--text-zui-ui-label)/1.5 var(--font-zui-sans);
+  gap: var(--spacing-zui-ui-item);
+  padding: 0 0.8em;
+  max-inline-size: 100%;
+  min-inline-size: max(var(--size-zui-ui-control), var(--size-zui-ui-touch));
+  min-block-size: max(var(--size-zui-ui-control), var(--size-zui-ui-touch));
+  border: 1px solid transparent;
+  border-radius: var(--radius-zui-action);
+  text-decoration: none;
+  background: var(--color-zui-primary);
+  color: var(--color-zui-on-primary);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.zui-button:has(.zui-icon:only-child)[aria-label] {
+  padding-inline: 0.25em;
+}
+.zui-button:hover {
+  background: var(--color-zui-primary-hover);
+}
+.zui-button[data-tone="destructive"] {
+  background: var(--color-zui-destructive);
+  color: var(--color-zui-on-destructive);
+}
+.zui-button[data-tone="destructive"]:hover {
+  background: var(--color-zui-destructive-hover);
+}
+.zui-button[data-tone="secondary"]:not([aria-pressed="true"]) {
+  background: var(--color-zui-bg);
+  color: var(--color-zui-fg);
+  border-color: var(--color-zui-field-border);
+}
+.zui-button[data-tone="secondary"]:not([aria-pressed="true"]):enabled:hover,
+a.zui-button[data-tone="secondary"]:hover {
+  background: var(--color-zui-hover);
+}
+.zui-button[data-tone="secondary"]:not([aria-pressed="true"]):enabled:active {
+  background: var(--color-zui-pressed);
+}
+.zui-button[data-tone]:disabled {
+  cursor: not-allowed;
+  opacity: 1;
+  color: var(--color-zui-disabled);
+  background: var(--color-zui-disabled-bg);
+  border-color: var(--color-zui-field-border);
+}
+.zui-button[data-tone][aria-busy="true"]:disabled {
+  cursor: progress;
+  color: var(--color-zui-busy);
+}
+.zui-button:focus-visible,
+.zui-save input:focus-visible,
+.zui-dialog button:focus-visible {
+  outline: 0.15rem solid var(--color-zui-focus);
+  outline-offset: 0.15rem;
+}
+.zui-buttons {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--spacing-zui-ui-group);
+}

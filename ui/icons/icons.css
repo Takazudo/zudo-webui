@@ -1,0 +1,23 @@
+.zui-icon,
+.zui-icon svg {
+  display: inline-block;
+  flex: none;
+  width: 1.2em;
+  height: 1.2em;
+  vertical-align: middle;
+  color: inherit;
+  pointer-events: none;
+}
+.zui-icon svg {
+  display: block;
+}
+@keyframes zui-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .zui-icon[data-symbol="busy"] {
+    animation: zui-spin 1s linear infinite;
+  }
+}
