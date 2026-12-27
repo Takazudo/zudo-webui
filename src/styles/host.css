@@ -228,9 +228,23 @@ html:root {
   font-size: 1.45rem;
   line-height: 1.5;
 }
+/* The package reuses Wind utilities for links and filled actions. Bind
+   only the relevant chrome elements, leaving the shared utilities intact. */
+:root:not(:has([data-sg-engine-route]))
+  article.zd-content
+  a.text-accent:not(.bg-accent) {
+  color: var(--color-zui-link);
+}
+.zd-not-found a.bg-accent {
+  color: var(--color-zui-on-primary);
+}
+.sg-workbench-toolbar .bg-sg-surface-2 button.text-sg-muted:enabled {
+  color: var(--color-zui-on-selection);
+}
 @media (pointer: coarse) {
   :root :is(header[data-header], dialog.z-modal, .sg-workbench-toolbar) button,
-  :root .sg-chip {
+  :root :is(.sg-chip, .sg-seg-btn, .sg-copy-btn),
+  :root [data-zfb-island="PreviewTokensButton"] button {
     min-block-size: var(--size-zui-ui-touch);
     min-inline-size: var(--size-zui-ui-touch);
   }

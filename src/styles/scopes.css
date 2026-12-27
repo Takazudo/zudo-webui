@@ -25,6 +25,14 @@
   --spacing-zui-ui-group: 0.75rem;
   --spacing-zui-ui-inset: 1rem;
 }
+/* Wind normally resolves these aliases at :root. Rebind wherever their
+   source roles change so utilities inherit the nearest UI region. */
+[data-density="compact"],
+[data-density="standard"] {
+  --zw-spacing-ui-item: var(--spacing-zui-ui-item);
+  --zw-spacing-ui-group: var(--spacing-zui-ui-group);
+  --zw-spacing-ui-inset: var(--spacing-zui-ui-inset);
+}
 @media (pointer: coarse) {
   :root {
     --size-zui-ui-touch: 44px;
@@ -61,6 +69,11 @@
   justify-items: start;
   background: var(--color-zui-panel);
   padding: var(--spacing-zui-ui-inset);
+}
+/* The standalone sheet cannot assume the consumer applies a reset. */
+.zui-sample > article,
+.zui-action {
+  box-sizing: border-box;
 }
 .zui-sample > article {
   padding: var(--spacing-zui-ui-inset);
