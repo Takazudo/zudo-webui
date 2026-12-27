@@ -65,6 +65,7 @@
 }
 .zui-sample {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--spacing-zui-ui-group);
   justify-items: start;
   background: var(--color-zui-panel);
@@ -98,6 +99,17 @@
   text-decoration: none;
   border-radius: var(--radius-zui-action);
   max-inline-size: 100%;
+}
+/* The preview shell already supplies an inset. On very narrow frames
+   reserve the available width for the label and its full touch target. */
+@media (max-width: 10em) {
+  :root[data-sg-preview-doc] .zui-sample,
+  :root[data-sg-preview-doc] .zui-sample > article {
+    padding-inline: 0;
+  }
+  :root[data-sg-preview-doc] .zui-sample .zui-action {
+    padding-inline: 0.25em;
+  }
 }
 .zui-action:hover {
   background: var(--color-zui-primary-hover);
