@@ -147,6 +147,7 @@ test("a pinned chapter fragment survives reflow, reload and repeat navigation", 
   await expectHeading(page);
   await page.setViewportSize(desktop);
   await page.goto(url);
+  await expectAligned(page);
   await page.reload();
   await expectHeading(page);
 });
@@ -321,3 +322,99 @@ test("tablet resize retains fragment focus and releases on reader scroll", async
   await expect(link).toBeFocused();
   await expect(link).not.toBeInViewport();
 });
+
+async function expectAligned(page: Page) {
+  await expectHeading(page);
+  const delta = await page
+    .locator("#tree")
+    .evaluate(
+      (el) =>
+        el.getBoundingClientRect().top -
+        parseFloat(getComputedStyle(el).scrollMarginTop),
+    );
+  expect(Math.abs(delta)).toBeLessThanOrEqual(1);
+}
+
+test.describe("same-document chapter navigation", () => {
+  test.use({ reducedMotion: "reduce" });
+  for (const colorScheme of ["light", "dark"] as const) {
+    for (const size of [16, 20, 24]) {
+      test(`Enter during reflow at ${size}px in ${colorScheme}`, async ({
+        page,
+      }) => {
+        await page.emulateMedia({ colorScheme });
+        await page.addInitScript((root) => {
+          document.addEventListener("DOMContentLoaded", () => {
+            document.documentElement.style.fontSize = root + "px";
+          });
+        }, size);
+        for (const delay of [0, 80, 400]) {
+          await test.step(`activate the focused heading after ${delay}ms`, async () => {
+            await page.setViewportSize(mobile);
+            await page.goto(chapter + "?long#tree");
+            await expectAligned(page);
+            await page.keyboard.press("Tab");
+            await expect(page.locator("#tree a")).toBeFocused();
+            await page.setViewportSize(desktop);
+            if (delay) await page.waitForTimeout(delay);
+            await page.keyboard.press("Enter");
+            await expectAligned(page);
+          });
+        }
+      });
+    }
+
+    test(`early tablet fragment in ${colorScheme}`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme });
+      await page.setViewportSize(tablet);
+      await page.addInitScript(() => {
+        document.addEventListener("DOMContentLoaded", () => {
+          document.documentElement.style.fontSize = "24px";
+        });
+      });
+      await page.goto(chapter + "?long");
+      await page.goto(chapter + "?long#tree");
+      await expectAligned(page);
+    });
+  }
+});
+
+for (const repeat of [false, true]) {
+  test(`content wraps during ${repeat ? "repeat" : "first"} fragment navigation`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(tablet);
+    await page.goto(chapter + (repeat ? "#tree" : ""));
+    if (repeat) {
+      await expectAligned(page);
+      await page.keyboard.press("Tab");
+      await expect(page.locator("#tree a")).toBeFocused();
+    }
+    // Make the race reproducible even when the sidebar transition finishes
+    // between browser commands. Reflow once at activation and once after the
+    // native scroll, before the browser dispatches the next frame.
+    await page.locator("#tree").evaluate((heading, repeat) => {
+      const grow = () => {
+        const paragraph = heading.previousElementSibling!;
+        heading.before(paragraph.cloneNode(true));
+      };
+      if (repeat) {
+        heading.querySelector("a")!.addEventListener("click", () => {
+          grow();
+          requestAnimationFrame(grow);
+        });
+      } else {
+        location.hash = heading.id;
+        grow();
+      }
+    }, repeat);
+    if (repeat) await page.keyboard.press("Enter");
+    await expectAligned(page);
+    await expect(page.locator("html")).toHaveCSS("overflow-anchor", "none");
+    await page.setViewportSize(desktop);
+    await expectAligned(page);
+    await page.mouse.wheel(0, 200);
+    await expect(page.locator("html")).toHaveCSS("overflow-anchor", "auto");
+    await expect(page.locator("#tree")).not.toBeInViewport();
+  });
+}

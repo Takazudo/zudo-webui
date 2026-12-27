@@ -24,6 +24,8 @@ import { previewTokenPanelCaptureScript } from "@takazudo/zudo-sg/token-tweak";
 // chapter heading without a scroll event, leaving that offset on the wrong
 // paragraph. Follow only a fragment the reader is still positioned at.
 function keepChapterAnchor() {
+  const selector = "article.zd-content :is(h1,h2,h3,h4,h5,h6)";
+  let pinned: Element | undefined;
   let position: number | undefined;
   function stillPinned() {
     if (position === undefined) return false;
@@ -34,9 +36,9 @@ function keepChapterAnchor() {
     const limit = root.scrollHeight - root.clientHeight;
     return position > limit && Math.abs(scrollY - limit) <= 1;
   }
-  const observer = new ResizeObserver(([entry]) => {
-    const heading = entry.target;
-    if (!heading.isConnected || !heading.matches(":target") || !stillPinned())
+  const observer = new ResizeObserver(() => {
+    const heading = pinned;
+    if (!heading?.isConnected || !heading.matches(":target") || !stillPinned())
       return;
     if (
       document.activeElement !== document.body &&
@@ -58,6 +60,7 @@ function keepChapterAnchor() {
   }
   function release() {
     observer.disconnect();
+    pinned = undefined;
     position = undefined;
     document.documentElement.removeAttribute("data-zui-chapter-pinned");
   }
@@ -73,22 +76,43 @@ function keepChapterAnchor() {
     )
       release();
   });
-  function remember(reload = false) {
+  function remember(explicit = false) {
+    const heading =
+      location.hash && location.pathname.startsWith("/docs/")
+        ? document.querySelector(selector + ":target")
+        : null;
+    // A late hashchange may arrive after another frame of sidebar reflow.
+    if (heading && heading === pinned && stillPinned()) return;
     release();
-    if (!location.hash || !location.pathname.startsWith("/docs/")) return;
-    const heading = document.querySelector(
-      "article.zd-content :is(h1,h2,h3,h4,h5,h6):target",
-    );
     if (
       heading &&
-      (reload ||
+      (explicit ||
         Math.abs(offset(heading)) < heading.getBoundingClientRect().height / 2)
     ) {
+      pinned = heading;
       position = scrollY;
       document.documentElement.setAttribute("data-zui-chapter-pinned", "");
       observer.observe(heading);
+      // Fonts and content above the target can shift it without resizing it.
+      observer.observe(heading.closest("article")!);
     }
   }
+  addEventListener("popstate", (event) => {
+    // ZFB leaves native fragment jumps to the browser (null state). The URL
+    // changes before :target and scrollY. Enter on the same link can repeat
+    // this scroll without a hashchange. Adopt it on the next frame, leaving
+    // the router's saved history positions alone.
+    if (
+      event.state !== null ||
+      !location.hash ||
+      !location.pathname.startsWith("/docs/")
+    )
+      return;
+    const url = location.href;
+    requestAnimationFrame(() => {
+      if (location.href === url) remember(true);
+    });
+  });
   addEventListener("pageshow", (event) => {
     // A reload can precede the router's scrollend update. Honor the fragment
     // on explicit reloads, leaving back/forward scroll restoration intact.
