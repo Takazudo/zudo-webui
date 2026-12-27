@@ -1,0 +1,51 @@
+---
+title: "zfb・zudo-wind・zudo-react"
+description: "ページ、CSS、クライアント側の状態をどこで受け持つか。"
+sidebar_position: 4
+---
+
+## ホストは zfb にまとめる
+
+ページのルートと共通シェルは `pages/`、ビルドと CSS の設定は `zfb.config.ts` に置く。新規画面の JSX は `@takazudo/zfb/zudo-react` を使う。静的な見出しや本文はページで出力し、操作を持つ部分だけを Island として起動する。
+
+| 変更 | 担当する層 | 例 |
+| --- | --- | --- |
+| URL を持つ内容 | zfb のページ | 記事、設定、部品の詳細 |
+| 見た目の意味 | zudo-wind と CSS | 選択行、失敗の文字、パネルの余白 |
+| その場の変化 | zudo-react | ツリーの開閉、メニュー、再試行 |
+| 維持する操作領域 | 永続化した Island | 上部ナビ、図解のウィンドウ |
+| 入力内容の永続化 | 製品の保存処理 | 下書き、同期、競合解決 |
+
+
+## 初期表示と操作を分ける
+
+pages/index.tsx のページ関数は見出しやリンクを HTML に出力する。次の部分では表示設定だけが読み込み時に起動する。ページ先頭で Island を @takazudo/zfb から、ThemeToggle を @takazudo/zudo-doc/theme-toggle から名前付きで読み込む。
+
+```tsx
+<Island when="load">
+  <ThemeToggle labels={{
+    appearance: "表示設定", light: "ライト", dark: "ダーク",
+    system: "システム", systemHelper: "端末の設定に合わせる",
+    close: "閉じる"
+  }} />
+</Island>
+```
+
+初回の配色は head の ColorSchemeProvider が決める。SSR したラベルをクライアントでも保ち、起動後に表示設定を開いて矢印キーで選択する。JavaScript を切った状態では本文とリンクが残ることも確かめる。
+
+## 意味のある名前を最後まで書く
+
+zfb.config.ts の wind.tokens で fg は本文色、ui-item は関連する操作の間隔を指す。探索対象は pages、src、ui。条件分岐には完成した名前を二つ書く。文字列の末尾を変数で合成すると、静的な探索ではどの規則が必要か決められない。
+
+```tsx
+export function Tools({ grouped }: { grouped: boolean }) {
+  return (
+    <nav class={grouped ? "flex gap-ui-group" : "flex gap-ui-item"}>
+      <a href="/tokens/">色と寸法</a>
+      <a href="/components/">部品</a>
+    </nav>
+  )
+}
+```
+
+この例の余白は最寄りの密度で変わる。Wind の規則を先に置き、部品固有の調整を後に置く。既存アプリに dist/zudo-ui.css を取り込む場合、リセット、フォントファイル、Wind のユーティリティは含まれない。利用側で必要な分を用意する。

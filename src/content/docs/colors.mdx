@@ -1,0 +1,57 @@
+---
+title: "配色の基準と意味"
+description: "主操作のオレンジと、結果を伝える色を区別する。"
+sidebar_position: 7
+---
+
+## 淡い灰
+
+ライトとダークには B「淡い灰」を使う。初回は OS に合わせ、system、light、dark の選択を保存する。初回描画前に反映し、保存できない場合も表示を妨げない。オレンジはブランド、主操作、未読に絞り、結果は[通知の色と文言](/docs/notifications/)で伝える。
+
+
+
+| 用途 | ライト | ダーク |
+| --- | --- | --- |
+| 背景・作業面 | `#F6F5F2` | `#262524` |
+| パネル・通常通知の面 | `#F1F0ED` | `#232221` |
+| 本文・標準アイコン | `#43413E` | `#D1CFCA` |
+| 補助文字 | `#696662` | `#AAA8A4` |
+| 区切り線 | `#DEDCD8` | `#3E3C39` |
+| 入力欄の枠 | `#7C7B78` | `#9A9995` |
+| 主操作と未読の塗り | `#895629` | `#AE8556` |
+| 主操作上の文字 | `#FFFAF5` | `#1C1C1C` |
+| リンク・フォーカス | `#7A4C24` | `#D69A66` |
+| 選択行の背景 | `#EEE1CF` | `#3B3630` |
+
+
+ここでの作業面は bg。描画ツールの下地を指す canvas はホストでは panel を参照する。画像自体に下地の色を焼き込まない。未読の文字は on-unread を使う。薄い区切り線は装飾専用。入力枠は field-border、フォーカスは focus を使い、実際に隣り合う色との比を文字で 4.5 対 1 以上、識別に必要な枠とフォーカスで 3 対 1 以上にする。
+
+## 上書きする場所を決める
+
+| 名前空間 | 適用範囲 | 変更の単位 |
+| --- | --- | --- |
+| `--palette-zui-*` | 基本色 | テーマ定義内で明暗一組を管理 |
+| `--color-zui-*` | 役割別の色 | 製品テーマで文字と面を対にして検証 |
+| `--font-zui-*`、`--text-zui-*`、`--leading-zui-*` | 書体、文字、行高 | UI と本文を分け、文書倍率は本文内だけ |
+| `--size-zui-*`、`--spacing-zui-*` | 寸法、余白 | data-density で領域ごとに切り替える |
+| `--radius-zui-*` | 形 | 用途に応じて選ぶ |
+| `--zw-spacing-*` | Wind と密度の接点 | 密度の境界で参照し直す |
+| `--draft-*` | 下例の部品内 | 使う要素で定義し、その状態だけ変更 |
+
+```css
+.draft-row {
+  --draft-surface: var(--color-zui-panel);
+  background: var(--draft-surface);
+  min-block-size: max(var(--size-zui-ui-row), var(--size-zui-ui-touch));
+}
+.draft-row[aria-current="page"] {
+  --draft-surface: var(--color-zui-selection);
+  color: var(--color-zui-on-selection);
+}
+```
+
+祖先で行高の別名を計算すると、子が密度を変えても祖先の値を引き継ぐ。使う行で参照すれば、内側のパネルだけ標準に戻せる。[トークン一覧](/tokens/)は標準の初期値を示す。実際の値は対象の行で調べる。
+
+## 別の表示領域へ伝える
+
+同じ DOM 内の dialog は元の祖先の設定を引き継ぐ。離れたポータルは開く前に src/config/portal.ts の bindPortalScope(opener, container) を呼び、閉じるときに戻り値の関数で監視を解除する。同一オリジンのフレームなら読み込み後の documentElement に同期し、移動前に解除する。SG のプレビューは SG の同期処理に任せる。

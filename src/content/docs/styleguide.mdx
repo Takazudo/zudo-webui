@@ -1,0 +1,49 @@
+---
+title: "zudo-sg に部品と文書を置く"
+description: "実装の見本と設計判断の出典を同じホストで管理する。"
+sidebar_position: 5
+---
+
+## 実装を起点にする
+
+zudoDoc() が記事を読み、withZudoSg() が[部品一覧](/components/)と[トークン一覧](/tokens/)を加える。
+
+| 置き場所 | 管理するもの |
+| --- | --- |
+| `src/content/docs/` | 判断基準、導入手順、例外、関連する見本への導線 |
+| `ui/` | 実装と隣り合う `*.stories.tsx`。通常、失敗、狭い幅、長文 |
+| `src/styles/` | パレット、意味別トークン、プレビュー用の CSS |
+| `zudo-sg.config.mjs` | 探索する部品の場所、カテゴリ、CSS 入力、生成先 |
+| `src/styleguide/` | 生成した部品レジストリとトークンマニフェスト |
+
+
+## 最初の部品を追加する
+
+ui/guide-link/guide-link.stories.tsx に次を保存する。同じ実装を画面でも使えるように関数として切り出す。部品名は既存のものと重ならないようにする。
+
+```tsx
+import type { Story, StoryMeta } from "@takazudo/zudo-sg/stories"
+
+const meta: StoryMeta = {
+  title: "GuideLink", category: "基本",
+  description: "トークン一覧へのリンク",
+  usage: "<GuideLink />",
+}
+export default meta
+
+export function GuideLink() {
+  return <a class="zui-action" href="/tokens/">基準値を確認する</a>
+}
+
+export const Default: Story = {
+  name: "標準",
+  render: () => <GuideLink />,
+}
+```
+
+1. [生成と検査](/docs/toolchain/)を実行し、開発サーバーを再起動する。ui 以下の CSS も自動で集まる。セレクターの範囲を部品内に絞る。
+2. 一覧から詳細を開き、プレビューに「基準値を確認する」が一つあることを確認する。Tab で移動し Enter でトークン一覧へ進む。
+3. tests/browser に同じ操作を追加する。iframe 内のリンクを役割と名前で取得し、行き先も検査する。長いラベルの見本を増やし、狭幅でも文字が切れないことを確かめる。
+4. MDX には利用条件と例外を書く。[密度の見本](/components/density/)のように、実装のあるページへつなぐ。見本だけの配色や余白で結果を補正しない。
+
+記事を増やすときは MDX の title、description、sidebar_position を設定する。ファイル名が URL になるので、見出しの文言を変えても名前を保つ。登録とプレビューの仕組みは SG、アイコンの形は zudo-icons、製品の保存処理はアプリが受け持つ。
