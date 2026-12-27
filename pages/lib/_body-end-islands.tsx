@@ -24,14 +24,19 @@ import { previewTokenPanelCaptureScript } from "@takazudo/zudo-sg/token-tweak";
 // chapter heading without a scroll event, leaving that offset on the wrong
 // paragraph. Follow only a fragment the reader is still positioned at.
 function keepChapterAnchor() {
-  let position = 0;
+  let position: number | undefined;
+  function stillPinned() {
+    if (position === undefined) return false;
+    if (position === scrollY) return true;
+    // A shorter chapter can force the viewport up to its new scroll limit
+    // before ResizeObserver runs. Only that clamp counts as the same position.
+    const root = document.documentElement;
+    const limit = root.scrollHeight - root.clientHeight;
+    return position > limit && Math.abs(scrollY - limit) <= 1;
+  }
   const observer = new ResizeObserver(([entry]) => {
     const heading = entry.target;
-    if (
-      !heading.isConnected ||
-      !heading.matches(":target") ||
-      scrollY !== position
-    )
+    if (!heading.isConnected || !heading.matches(":target") || !stillPinned())
       return;
     if (
       document.activeElement !== document.body &&
@@ -51,8 +56,17 @@ function keepChapterAnchor() {
       parseFloat(getComputedStyle(heading).scrollMarginTop)
     );
   }
-  function remember(reload = false) {
+  function release() {
     observer.disconnect();
+    position = undefined;
+  }
+  // Release at the time the reader scrolls. A later resize may clamp the
+  // new reading position to the very same page bottom.
+  document.addEventListener("scroll", () => {
+    if (position !== undefined && !stillPinned()) release();
+  });
+  function remember(reload = false) {
+    release();
     if (!location.hash || !location.pathname.startsWith("/docs/")) return;
     const heading = document.querySelector(
       "article.zd-content :is(h1,h2,h3,h4,h5,h6):target",

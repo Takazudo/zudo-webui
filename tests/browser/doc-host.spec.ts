@@ -13,16 +13,17 @@ async function fixture(page: Page) {
     "操作を選択すると、表示中の項目が切り替わります。".repeat(3) +
     "</p>";
   const block = '<pre class="hi-root"><code>' + snippet + "</code></pre>";
-  await page.route("**" + chapter, async (route) => {
+  await page.route("**" + chapter + "*", async (route) => {
+    const long = new URL(route.request().url()).searchParams.has("long");
     const response = await route.fetch();
     const body = (await response.text()).replace(
       /(<article\b[^>]*>)[\s\S]*?<\/article>/,
       "$1<h1>操作の確認</h1>" +
-        paragraph.repeat(4) +
+        paragraph.repeat(long ? 45 : 4) +
         '<h2 id="tree">階層の操作<a class="hash-link" href="#tree" aria-label="見出しへのリンク"></a></h2>' +
         paragraph.repeat(3) +
-        block.repeat(9) +
-        paragraph.repeat(5) +
+        block.repeat(long ? 0 : 9) +
+        paragraph.repeat(long ? 10 : 5) +
         "</article>",
     );
     await route.fulfill({ response, body });
@@ -206,4 +207,63 @@ test("enlarged chapter headings clear the scaled sticky header", async ({
   await expectHeading(page);
   await page.reload();
   await expectHeading(page);
+});
+
+for (const root of [16, 20, 24]) {
+  test(
+    "long chapter keeps its fragment when the browser clamps scroll at " +
+      root +
+      "px",
+    async ({ page }) => {
+      await page.addInitScript((size) => {
+        document.addEventListener("DOMContentLoaded", () => {
+          document.documentElement.style.fontSize = size + "px";
+        });
+      }, root);
+      await page.goto(chapter + "?long#tree");
+      await expectHeading(page);
+      const initial = await page.evaluate(() => scrollY);
+      await page.setViewportSize(desktop);
+      await expectHeading(page);
+      expect(initial).toBeGreaterThan(
+        await page.evaluate(
+          () => document.documentElement.scrollHeight - innerHeight,
+        ),
+      );
+      await page.reload();
+      await expectHeading(page);
+      await page.setViewportSize(mobile);
+      await expectHeading(page);
+    },
+  );
+}
+
+test("manual scrolling releases the long chapter before reflow", async ({
+  page,
+}) => {
+  await page.goto(chapter + "?long#tree");
+  await expectHeading(page);
+  await page.mouse.wheel(0, -150);
+  await expect(page.locator("#tree")).toBeInViewport();
+  await expect
+    .poll(() =>
+      page.locator("#tree").evaluate((el) => el.getBoundingClientRect().top),
+    )
+    .toBeGreaterThan(160);
+  await page.setViewportSize(desktop);
+  await page.evaluate(async () => {
+    await new Promise(requestAnimationFrame);
+    await Promise.allSettled(
+      document
+        .getAnimations()
+        .filter((a) => a instanceof CSSTransition)
+        .map((a) => a.finished),
+    );
+    await new Promise(requestAnimationFrame);
+  });
+  expect(
+    await page
+      .locator("#tree")
+      .evaluate((el) => el.getBoundingClientRect().bottom),
+  ).toBeLessThan(0);
 });

@@ -228,6 +228,14 @@ html:root {
   font-size: 1.45rem;
   line-height: 1.5;
 }
+/* Keep the source action intact when the panel header needs a second line. */
+.sg-code-panel :has(> .sg-copy-btn) {
+  flex-wrap: wrap;
+}
+.sg-code-panel .sg-copy-btn,
+.sg-code-panel .sg-copy-btn svg {
+  flex-shrink: 0;
+}
 /* The package's default offset matches 5rem at a 16px root. Keep the
    clearance when the sticky header grows with the reader's font size. */
 :root:not(:has([data-sg-engine-route]))
