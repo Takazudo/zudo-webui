@@ -1,0 +1,16 @@
+node_modules
+dist
+.zfb-build
+.zfb/
+# zudo-doc copies installed package-owned route sources here during builds.
+.zudo-doc/
+.zfb-esbuild-entry-*.tsx
+.zfb-islands-tsconfig-*.json
+.zfb-virtual-*.mjs
+
+/src/styleguide/sg-registry.ts
+/src/styleguide/token-manifest.ts
+/src/styles/components.css
+/test-results/
+/playwright-report/
+/src/styleguide/inputs.mjs
