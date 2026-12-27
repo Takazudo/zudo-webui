@@ -103,3 +103,51 @@ test("a controlled update preserves mounted identities and restores focus to the
     view.dispose();
   }
 });
+
+test("the example only handles ordinary activation of its own fragments", async () => {
+  const view = renderClient(
+    h(TreeExample, {
+      id: "sample",
+      label: "目次",
+      nodes: [
+        { id: "first", label: "最初", href: "#first" },
+        { id: "other", label: "本文", href: "#heading" },
+        { id: "exit", label: "外部", href: "https://example.org/" },
+      ],
+    }),
+    { document },
+  );
+  const push = vi.spyOn(history, "pushState").mockImplementation(() => {});
+  try {
+    await view.flush();
+    const links = view.host.querySelectorAll("a");
+    function click(index: number, ctrlKey = false) {
+      let handled: boolean | undefined;
+      view.host.addEventListener(
+        "click",
+        (event) => {
+          handled = event.defaultPrevented;
+          event.preventDefault();
+        },
+        { once: true },
+      );
+      links[index]!.dispatchEvent(
+        new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey }),
+      );
+      return handled;
+    }
+    expect(click(2)).toBe(false);
+    expect(click(1)).toBe(false);
+    expect(click(0, true)).toBe(false);
+    expect(push).not.toHaveBeenCalled();
+    expect(click(0)).toBe(true);
+    expect(push).toHaveBeenCalledExactlyOnceWith(
+      history.state,
+      "",
+      "#sample/first",
+    );
+  } finally {
+    push.mockRestore();
+    view.dispose();
+  }
+});

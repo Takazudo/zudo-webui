@@ -381,3 +381,109 @@ test("a 49px folder rail retains one whole-row button and first-line guides", as
     await page.close();
   }
 });
+
+// A focused element in the preview can still be behind the catalog header.
+// Check the control inside its document and the frame in the outer viewport.
+async function expectExposed(control: Locator) {
+  await expect(control).toBeFocused();
+  await expect
+    .poll(
+      () =>
+        control.evaluate((el) => {
+          const frame = window.frameElement!;
+          const box = frame.getBoundingClientRect();
+          const rect = el.getBoundingClientRect();
+          const header = parent.document
+            .querySelector("[data-header]")!
+            .getBoundingClientRect();
+          const x = rect.left + rect.width / 2;
+          const y = rect.top + rect.height / 2;
+          const top = box.top + frame.clientTop + rect.top;
+          return {
+            focus:
+              el.matches(":focus-visible") &&
+              getComputedStyle(el).outlineStyle !== "none",
+            clear:
+              top >= header.bottom && top + rect.height <= parent.innerHeight,
+            control: el.contains(document.elementFromPoint(x, y)),
+            frame: [1, rect.height / 2, rect.height - 1].every(
+              (offset) =>
+                parent.document.elementFromPoint(
+                  box.left + frame.clientLeft + x,
+                  top + offset,
+                ) === frame,
+            ),
+          };
+        }),
+      { timeout: 1800 },
+    )
+    .toEqual({ focus: true, clear: true, control: true, frame: true });
+}
+
+for (const [width, size] of [
+  [1440, 16],
+  [390, 16],
+  [195, 16],
+  [390, 24],
+] as const) {
+  test.describe(
+    "embedded keyboard focus at " + width + " and root " + size,
+    () => {
+      const viewport = {
+        width,
+        height: width === 1440 ? 900 : width === 390 ? 844 : 422,
+      };
+      test.use({ viewport, hasTouch: width !== 1440 });
+      test("selection, repeated activation and disclosure stay exposed across resize", async ({
+        page,
+      }) => {
+        await page.goto("/components/tree/");
+        const frame = page.frameLocator("iframe").first();
+        await expect(frame.locator("html")).toHaveAttribute(
+          "data-sg-preview-hydrated",
+          "1",
+        );
+        for (const surface of [page, frame]) {
+          await surface.locator("html").evaluate(async (html, size) => {
+            html.style.fontSize = size + "px";
+            await document.fonts.ready;
+          }, size);
+        }
+        const tree = frame.locator("nav").first();
+        const link = tree.getByRole("link", { name: "音作りの基本" });
+        const toggle = tree.getByRole("button", { name: /「音作りの基本」/ });
+        await tree.getByRole("link", { name: "シンセ入門" }).focus();
+        await page.keyboard.press("ArrowDown");
+        await expectExposed(link);
+        for (let i = 0; i < 2; i++) {
+          await page.keyboard.press("Enter");
+          await expect(link).toHaveAttribute("aria-current", "page");
+          expect(await link.evaluate(() => location.hash)).toBe(
+            "#guide/basics",
+          );
+          await expectExposed(link);
+        }
+        await page.keyboard.press("Tab");
+        await expectExposed(toggle);
+        await page.setViewportSize(
+          width === 1440
+            ? { width: 390, height: 844 }
+            : { width: 1440, height: 900 },
+        );
+        await expectExposed(toggle);
+        await page.setViewportSize(viewport);
+        await expectExposed(toggle);
+        await page.keyboard.press("Space");
+        await expect(toggle).toHaveAttribute("aria-expanded", "false");
+        await expectExposed(toggle);
+        await page.keyboard.press("Shift+Tab");
+        await expectExposed(link);
+        await page.keyboard.press("ArrowDown");
+        await expectExposed(tree.getByRole("link", { name: "実践ガイド" }));
+        await page.keyboard.press("Enter");
+        await page.goBack();
+        await expect(link).toHaveAttribute("aria-current", "page");
+      });
+    },
+  );
+}

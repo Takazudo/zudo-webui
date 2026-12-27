@@ -1,5 +1,5 @@
 "use client";
-import { computed, getScope, signal } from "@takazudo/zfb/zudo-react";
+import { computed, getScope, signal, type Ref } from "@takazudo/zfb/zudo-react";
 import book from "@takazudo/zudo-icons/styles/rounded/icons/book-open";
 import folder from "@takazudo/zudo-icons/styles/rounded/icons/folder";
 import file from "@takazudo/zudo-icons/styles/rounded/icons/file-text";
@@ -60,6 +60,54 @@ export interface ExampleProps {
   initiallyOpen?: readonly string[];
 }
 
+// The catalog scrolls outside its same-origin preview. Native focus scrolling
+// can leave a control underneath a sticky toolbar, especially after reflow.
+function watchExampleFocus(example: HTMLElement) {
+  const frame = window.frameElement;
+  const host = frame?.ownerDocument.defaultView ?? window;
+  let pending = 0;
+  function check() {
+    pending = 0;
+    const control = example.querySelector(":focus-visible");
+    if (!control || !document.hasFocus()) return;
+    const rect = control.getBoundingClientRect();
+    // The header and preview toolbar can both wrap. Test the actual
+    // exposed edges instead of assuming a fixed amount of clearance.
+    const box = frame?.getBoundingClientRect();
+    const x =
+      rect.left + rect.width / 2 + (box?.left ?? 0) + (frame?.clientLeft ?? 0);
+    const top = rect.top + (box?.top ?? 0) + (frame?.clientTop ?? 0);
+    const target = frame ?? control;
+    const exposed = (y: number) =>
+      target.contains(host.document.elementFromPoint(x, y));
+    const bottom = top + rect.height;
+    if (
+      top < 0 ||
+      bottom > host.innerHeight ||
+      !exposed(top + 1) ||
+      !exposed(bottom - 1)
+    )
+      control.scrollIntoView({
+        block: "center",
+        inline: "nearest",
+        behavior: "instant",
+      });
+  }
+  function schedule() {
+    if (!pending) pending = requestAnimationFrame(check);
+  }
+  const observer = new ResizeObserver(schedule);
+  observer.observe(example);
+  example.addEventListener("focusin", schedule);
+  host.addEventListener("resize", schedule);
+  return () => {
+    cancelAnimationFrame(pending);
+    observer.disconnect();
+    example.removeEventListener("focusin", schedule);
+    host.removeEventListener("resize", schedule);
+  };
+}
+
 /** A serializable Island boundary. The parent owns selection and expansion. */
 export default function TreeExample({
   id,
@@ -69,6 +117,9 @@ export default function TreeExample({
   density = "standard",
   initiallyOpen = [],
 }: ExampleProps) {
+  const section: Ref<HTMLElement> = { current: null };
+  const fragment = (node: TreeNode) =>
+    "#" + encodeURIComponent(id) + "/" + encodeURIComponent(node.id);
   const current = signal<string | null>(initialId);
   const expanded = signal(
     new Set([...initiallyOpen, ...treeAncestors(nodes, initialId)]),
@@ -78,10 +129,7 @@ export default function TreeExample({
   function register(node: TreeNode): TreeNode {
     const item = {
       ...node,
-      href:
-        node.href === "#" + node.id
-          ? "#" + encodeURIComponent(id) + "/" + encodeURIComponent(node.id)
-          : node.href,
+      href: node.href === "#" + node.id ? fragment(node) : node.href,
       children: node.children?.map(register),
     };
     index.set(node.id, item);
@@ -105,10 +153,14 @@ export default function TreeExample({
     }
     reveal();
     window.addEventListener("hashchange", reveal);
-    return () => window.removeEventListener("hashchange", reveal);
+    const stop = watchExampleFocus(section.current!);
+    return () => {
+      stop();
+      window.removeEventListener("hashchange", reveal);
+    };
   });
   return (
-    <section class="zui-tree-example" data-density={density}>
+    <section ref={section} class="zui-tree-example" data-density={density}>
       <label hidden={computed(() => !ready.value)}>
         {label}を検索
         <input
@@ -127,8 +179,15 @@ export default function TreeExample({
         onExpandedChange={(ids) => {
           expanded.value = ids;
         }}
-        onActivate={(node) => {
+        onActivate={(node, event) => {
           current.value = node.id;
+          // Only the example's own links select in place. Native fragment
+          // navigation would align the link with the top of the outer page.
+          if (node.href === fragment(node)) {
+            event.preventDefault();
+            if (location.hash !== node.href)
+              history.pushState(history.state, "", node.href);
+          }
         }}
         query={query}
       />
