@@ -1,0 +1,199 @@
+.zui-tree {
+  --tree-mark: max(1.5rem, var(--size-zui-ui-touch));
+  --tree-row: max(var(--size-zui-ui-row), var(--tree-mark));
+  --tree-mid: calc(var(--tree-row) / 2);
+  --tree-step: 1.15rem;
+  --tree-icon: 1.285714em;
+  --tree-line: 1px dashed var(--color-zui-field-border);
+  --tree-pad: var(--spacing-zui-ui-inset);
+  min-inline-size: 0;
+  font: 400 var(--text-zui-ui-label)/1.5 var(--font-zui-sans);
+  color: var(--color-zui-fg);
+  isolation: isolate;
+}
+.zui-tree *,
+.zui-tree *::before,
+.zui-tree *::after {
+  box-sizing: border-box;
+}
+.zui-tree [hidden] {
+  display: none;
+}
+.zui-tree :is(ul, li, p) {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.zui-tree li > ul {
+  padding-inline-start: var(--tree-step);
+}
+.zui-tree ul ul > li::before,
+.zui-tree ul ul > li::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: calc(
+    var(--tree-pad) + var(--tree-icon) / 2 - var(--tree-step)
+  );
+  z-index: 1;
+  pointer-events: none;
+}
+.zui-tree ul ul > li::before {
+  inset-block-start: 0;
+  block-size: var(--tree-mid);
+  border-inline-start: var(--tree-line);
+}
+/* Only siblings that survived filtering continue a vertical stroke. */
+.zui-tree ul ul > li:has(~ li:not([hidden]))::before {
+  block-size: 100%;
+}
+.zui-tree ul ul > li::after {
+  inset-block-start: var(--tree-mid);
+  inline-size: calc(var(--tree-step) - var(--tree-icon) / 2 - 0.15rem);
+  border-block-start: var(--tree-line);
+}
+.zui-tree-row {
+  display: flex;
+  position: relative;
+}
+.zui-tree-row:has(> [aria-current])::before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  inset-inline-start: calc(-1 * var(--tree-depth) * var(--tree-step));
+  background: var(--color-zui-selection);
+  border-inline-start: 0.125rem solid var(--color-zui-primary);
+}
+.zui-tree .zui-tree-row > :is(button, a) {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-zui-ui-item);
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: var(--tree-row);
+  margin: 0;
+  padding: 0;
+  padding-inline: var(--tree-pad) var(--spacing-zui-ui-item);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+  white-space: normal;
+  cursor: pointer;
+}
+.zui-tree .zui-tree-row > .zui-tree-folder {
+  padding-inline-end: 0;
+  font-weight: 550;
+}
+.zui-tree-text {
+  min-inline-size: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+  padding-block: calc(var(--tree-mid) - 0.75em);
+}
+.zui-tree-icon,
+.zui-tree-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: var(--color-zui-muted);
+}
+.zui-tree-icon {
+  inline-size: var(--tree-icon);
+  margin-block-start: calc(var(--tree-mid) - var(--tree-icon) / 2);
+}
+.zui-tree-icon svg,
+.zui-tree-mark svg {
+  display: block;
+  inline-size: var(--tree-icon);
+  block-size: var(--tree-icon);
+}
+.zui-tree .zui-tree-row > .zui-tree-toggle,
+.zui-tree-folder > .zui-tree-mark {
+  margin-block-start: calc(var(--tree-mid) - var(--tree-mark) / 2);
+}
+.zui-tree .zui-tree-row > .zui-tree-toggle {
+  flex: none;
+  min-block-size: var(--tree-mark);
+  align-self: flex-start;
+  padding: 0;
+}
+.zui-tree-mark {
+  inline-size: var(--tree-mark);
+  block-size: var(--tree-mark);
+  border: 1px solid var(--color-zui-field-border);
+  border-inline-end: 0;
+}
+.zui-tree-mark svg {
+  --tree-icon: 1.142857em;
+}
+.zui-tree [aria-current] .zui-tree-icon {
+  color: var(--color-zui-link);
+}
+.zui-tree [aria-current] .zui-tree-text {
+  font-weight: 560;
+  color: var(--color-zui-on-selection);
+}
+.zui-tree [data-contains-current] .zui-tree-mark {
+  background: var(--color-zui-selection);
+  color: var(--color-zui-link);
+  border-color: currentColor;
+  border-inline-start-width: 0.1875rem;
+}
+@media (hover: hover) {
+  .zui-tree .zui-tree-row > :is(button, a):hover {
+    background: var(--color-zui-hover);
+  }
+}
+.zui-tree .zui-tree-row > :is(button, a):focus-visible {
+  outline: 0.15rem solid var(--color-zui-focus);
+  outline-offset: -0.15rem;
+}
+@media (forced-colors: active) {
+  .zui-tree {
+    --tree-line: 1px dashed CanvasText;
+  }
+  .zui-tree-row:has(> [aria-current])::before {
+    border-color: Highlight;
+  }
+  .zui-tree [data-contains-current] .zui-tree-mark {
+    border-color: Highlight;
+  }
+}
+
+/* Example regions own their density and surface. */
+.zui-tree-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--spacing-zui-ui-group);
+  align-items: start;
+}
+.zui-tree-example {
+  min-inline-size: 0;
+  background: var(--color-zui-panel);
+}
+.zui-tree-example > :is(label, output):not([hidden]) {
+  display: block;
+  padding: var(--spacing-zui-ui-group) var(--spacing-zui-ui-inset);
+}
+.zui-tree-example input {
+  display: block;
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: max(var(--size-zui-ui-control), var(--size-zui-ui-touch));
+  padding-inline: var(--spacing-zui-ui-item);
+  border: 1px solid var(--color-zui-field-border);
+  color: inherit;
+  background: var(--color-zui-bg);
+  border-radius: 0;
+  font: inherit;
+}
+.zui-tree-example input:focus-visible {
+  outline: 0.15rem solid var(--color-zui-focus);
+  outline-offset: 0;
+}
