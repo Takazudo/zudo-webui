@@ -154,6 +154,7 @@ test("keyboard steps, physical bounds, pointer capture, cancellation, reset and 
       .evaluate((el) => el.scrollHeight > el.clientHeight),
   ).toBe(true);
   await page.setViewportSize({ width: 610, height: 420 });
+  await afterPaint(page);
   let rect = await box();
   expect(rect.x + rect.width).toBeLessThanOrEqual(610);
   expect(rect.y + rect.height).toBeLessThanOrEqual(420);
@@ -165,6 +166,7 @@ test("keyboard steps, physical bounds, pointer capture, cancellation, reset and 
     [390, 844, 0],
   ]) {
     await page.setViewportSize({ width, height });
+    await afterPaint(page);
     await expect(page.locator("[data-handle]:visible")).toHaveCount(handles);
     await expect(
       panel.locator(":scope > header [data-close]"),
@@ -213,4 +215,89 @@ test("coarse targets and a density change inside prose", async ({
   } finally {
     await page.close();
   }
+});
+
+async function afterPaint(page: Page) {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+      ),
+  );
+}
+for (const [handle, width, height] of [
+  ["move", 592, 401],
+  ["resize", 593, 400],
+] as const) {
+  test(
+    "locking " + handle + " preserves focus and resets only once",
+    async ({ page }) => {
+      await page.setViewportSize({ width: 593, height: 401 });
+      await page.goto("/recipes/");
+      const open = page.locator("[data-inspect]");
+      await expect(page.locator("#route-status")).toHaveCount(1);
+      await open.press("Enter");
+      const grip = page.locator('[data-handle="' + handle + '"]');
+      await grip.press("ArrowLeft");
+      const status = page.locator("dialog > [role=status]");
+      await expect(status).toContainText("ピクセル");
+      await status.evaluate((el) => {
+        let updates = 0;
+        new MutationObserver((records) => {
+          el.dataset.updates = String((updates += records.length));
+        }).observe(el, { childList: true, characterData: true, subtree: true });
+      });
+      await page.setViewportSize({ width, height });
+      await afterPaint(page);
+      await expect
+        .soft(page.getByRole("button", { name: "閉じる" }))
+        .toBeFocused();
+      await expect.soft(status).toHaveAttribute("data-updates", "1");
+      await expect(status).toContainText("初期化");
+      await page.keyboard.press("Escape");
+      await expect(open).toBeFocused();
+      await open.press("Enter");
+      await expect(status).toBeEmpty();
+    },
+  );
+}
+test("backdrop wheel locks only the modal background, including nested dialogs", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 460 });
+  await page.goto("/recipes/");
+  await expect(page.locator("#route-status")).toHaveCount(1);
+  await page.locator("[data-inspect]").click();
+  await expect(page.locator("dialog")).toBeVisible();
+  const wheel = async () => {
+    await page.mouse.move(4, 4);
+    await page.mouse.wheel(0, 400);
+    await afterPaint(page);
+    return page.evaluate(() => scrollY);
+  };
+  const before = await page.evaluate(() => scrollY);
+  expect(await wheel()).toBe(before);
+  await page.keyboard.press("Escape");
+  await expect(page.locator("dialog")).toBeHidden();
+  expect(await wheel()).toBeGreaterThan(before);
+  await story(page, "dialog", "Flexible");
+  await page.getByText("参照画面を開く").click();
+  const body = page.locator("#inspector > .zui-dialog-body");
+  await page.getByText("詳細を開く").click();
+  await expect(page.locator("html")).toHaveCSS("overflow-y", "hidden");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("dialog:modal")).toHaveCount(1);
+  await expect(page.locator("html")).toHaveCSS("overflow-y", "hidden");
+  await body.hover();
+  await page.mouse.wheel(0, 250);
+  await expect
+    .poll(() => body.evaluate((el) => el.scrollTop))
+    .toBeGreaterThan(0);
+  await page.keyboard.press("Escape");
+  await expect(page.locator("html")).not.toHaveCSS("overflow-y", "hidden");
+  await story(page, "dialog", "Tool");
+  await page.getByText("参照画面を開く").click();
+  await expect(page.locator("html")).not.toHaveCSS("overflow-y", "hidden");
 });

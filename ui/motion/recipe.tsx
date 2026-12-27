@@ -79,7 +79,8 @@ export function Recipe({ release = false }: { release?: boolean }) {
           </div>
         </main>
         <template id="recipe-error">
-          <Notice urgent tone="error">
+          {/* ClientRouter already announces the failed document's title. */}
+          <Notice announce={false} tone="error">
             記事を読み込めませんでした。
           </Notice>
           <button type="button" class="zui-button" data-retry="">

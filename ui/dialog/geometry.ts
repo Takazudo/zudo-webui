@@ -44,9 +44,12 @@ export function bindGeometry(dialog: HTMLDialogElement, signal: AbortSignal) {
     if (active?.target.hasPointerCapture(active.pointer))
       active.target.releasePointerCapture(active.pointer);
   }
-  function reset() {
+  function clearGeometry() {
     stop();
     for (const p of props) dialog.style.removeProperty(p);
+  }
+  function reset() {
+    clearGeometry();
     status.textContent = "位置とサイズを初期化しました";
   }
   function apply(box: Box, action: Operation, x: number, y: number) {
@@ -74,18 +77,39 @@ export function bindGeometry(dialog: HTMLDialogElement, signal: AbortSignal) {
       Math.round(height) +
       " ピクセル";
   }
+  // Resize and media-query change can both fire for the same crossing.
+  let wasLocked = locked();
   function fit() {
+    const isLocked = locked();
+    const enteringLock = isLocked && !wasLocked;
+    wasLocked = isLocked;
+    if (!dialog.open) return;
     stop();
-    if (locked()) {
-      reset();
+    if (isLocked) {
+      if (!enteringLock) return;
+      const focused = document.activeElement;
+      const ownsHandle =
+        focused?.matches("[data-handle]") &&
+        focused.closest("dialog") === dialog;
+      if (ownsHandle)
+        dialog
+          .querySelector<HTMLButtonElement>(":scope > header > [data-close]")
+          ?.focus({ preventScroll: true });
+      if (ownsHandle || dialog.style.left) reset();
       return;
     }
-    if (dialog.open && dialog.style.left)
-      apply(dialog.getBoundingClientRect(), "move", 0, 0);
+    if (dialog.style.left) apply(dialog.getBoundingClientRect(), "move", 0, 0);
   }
   window.addEventListener("resize", fit, { signal });
   small.addEventListener("change", fit, { signal });
-  dialog.addEventListener("close", reset, { signal });
+  dialog.addEventListener(
+    "close",
+    () => {
+      clearGeometry();
+      status.textContent = "";
+    },
+    { signal },
+  );
   signal.addEventListener("abort", stop, { once: true });
   for (const action of ["move", "resize"] as const) {
     const target = dialog.querySelector<HTMLElement>(

@@ -1,3 +1,9 @@
+/* Match only our native modal stack. Closing the last modal restores the
+   consumer's scrolling rules and position without changing inline styles. */
+:root:has(dialog.zui-dialog:modal) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
 .zui-dialog {
   box-sizing: border-box;
   position: fixed;
@@ -95,8 +101,10 @@
   height: 100dvh;
 }
 @media (max-width: 37rem), (max-height: 25rem) {
-  .zui-dialog [data-handle],
-  .zui-dialog > footer {
+  /* Keep a focused grip in the focus tree until fit() hands off to Close.
+     Otherwise a style flush can blur it before the resize event arrives. */
+  .zui-dialog [data-handle]:not(:focus),
+  .zui-dialog > footer:not(:focus-within) {
     display: none;
   }
   .zui-dialog:not([data-maximized]) {

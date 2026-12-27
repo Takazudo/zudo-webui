@@ -22,24 +22,66 @@ async function start(page: Page, suffix = "") {
     }).observe(indicator, { attributes: true, attributeFilter: ["hidden"] });
   });
 }
+// Hold the real request and the native swap independently. The page clock
+// controls the indicator, independent of the runner and compositor load.
 for (const delay of [80, 300])
   test("loading indicator at " + delay + "ms", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await start(page);
     const data = await (await page.request.get("/recipes/release/")).text();
+    const response = Promise.withResolvers<void>();
     await page.route("**/recipes/release/", async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, delay));
+      await response.promise;
       await route.fulfill({ body: data, contentType: "text/html" });
     });
-    await page.getByText("次の記事へ").click();
-    await expect(page.locator("main")).toContainText("Release と音の余韻");
+    const time = new Date("2026-01-01T00:00:00Z");
+    await page.clock.install({ time });
+    await page.clock.pauseAt(new Date(time.getTime() + 1000));
+    const requested = page.waitForRequest("**/recipes/release/");
+    await page.evaluate(() => {
+      const nav = document.querySelector("nav")!;
+      const gate = new Promise<void>((resolve) =>
+        document.addEventListener("test:swap", () => resolve(), { once: true }),
+      );
+      const transition = document.startViewTransition.bind(document);
+      document.startViewTransition = (callback) =>
+        transition(async () => {
+          await gate;
+          if (typeof callback === "function") await callback();
+        });
+      const start = performance.now();
+      document.addEventListener(
+        "zfb:after-preparation",
+        () => (nav.dataset.loaded = String(performance.now() - start)),
+        { once: true },
+      );
+      document.querySelector<HTMLAnchorElement>("main a")!.click();
+    });
+    await requested;
     const nav = page.locator("nav");
+    const status = page.locator("#route-status");
+    await page.clock.runFor(Math.min(delay, 119));
+    await expect(status).toBeHidden();
+    await expect(nav).not.toHaveAttribute("data-delay");
+    if (delay === 300) {
+      await page.clock.runFor(1);
+      await expect(status).toBeVisible();
+      await expect(nav).toHaveAttribute("data-delay", "120");
+      await page.clock.runFor(180);
+      await expect(status).toBeVisible();
+    }
+    response.resolve();
+    await expect(nav).toHaveAttribute("data-loaded", String(delay));
+    // A delayed native swap must never start or prolong loading after preparation.
+    await page.clock.runFor(150);
+    await expect(status).toBeHidden();
+    expect(await nav.getAttribute("data-delay")).toBe(
+      delay === 80 ? null : "120",
+    );
+    await page.evaluate(() => document.dispatchEvent(new Event("test:swap")));
+    await expect(page.locator("main")).toContainText("Release と音の余韻");
     await expect(nav).toHaveAttribute("data-original", "yes");
-    const elapsed = await nav.getAttribute("data-delay");
-    console.log({ delay, elapsed });
-    if (delay === 80) expect(elapsed).toBeNull();
-    else expect(Number(elapsed)).toBeGreaterThanOrEqual(119);
-    await expect(page.locator("#route-status")).toBeHidden();
+    await expect(status).toBeHidden();
     await expect(page.locator("main")).toBeFocused();
     await expect(page.locator("main")).toHaveCSS("animation-duration", "0.3s");
     await expect(page.locator("main")).toHaveCSS(
@@ -47,6 +89,84 @@ for (const delay of [80, 300])
       "ease-out",
     );
   });
+
+test("real clock observes loading at 150ms while the response is outstanding", async ({
+  page,
+}) => {
+  await start(page);
+  const response = Promise.withResolvers<void>();
+  await page.route("**/recipes/release/", async (route) => {
+    await response.promise;
+    await route.continue();
+  });
+  const requested = page.waitForRequest("**/recipes/release/");
+  const sample = page.evaluate(
+    () =>
+      new Promise<{ at: number; onset: number; visible: boolean }>(
+        (resolve) => {
+          document.addEventListener(
+            "zfb:before-preparation",
+            () => {
+              const start = performance.now();
+              setTimeout(
+                () =>
+                  resolve({
+                    at: performance.now() - start,
+                    onset: Number(document.querySelector("nav")!.dataset.delay),
+                    visible:
+                      !!document.getElementById("route-status")!.offsetWidth,
+                  }),
+                150,
+              );
+            },
+            { once: true },
+          );
+          document.querySelector<HTMLAnchorElement>("main a")!.click();
+        },
+      ),
+  );
+  await requested;
+  const measured = await sample;
+  console.log("150ms real-clock loading sample", measured);
+  response.resolve();
+  expect(measured.visible).toBe(true);
+  expect(measured.onset).toBeGreaterThanOrEqual(119);
+  expect(measured.onset).toBeLessThanOrEqual(measured.at);
+  await expect(page.locator("main")).toContainText("Release と音の余韻");
+  await expect(page.locator("#route-status")).toBeHidden();
+});
+
+for (const native of [true, false])
+  test(
+    "503 has one accessible announcement, native transitions " + native,
+    async ({ page }) => {
+      if (!native)
+        await page.addInitScript(() =>
+          Object.defineProperty(document, "startViewTransition", {
+            value: undefined,
+          }),
+        );
+      await start(page);
+      await page.route(
+        "**/recipes/release/",
+        (r) => r.fulfill({ status: 503, body: "Unavailable" }),
+        { times: 1 },
+      );
+      await page.getByText("次の記事へ").click();
+      const error = "記事を読み込めませんでした";
+      await expect(page.locator("main .zui-notice")).toContainText(error);
+      await expect(page.locator(".zfb-route-announcer")).toHaveText(error);
+      await expect(
+        page.locator("[role=alert],[aria-live=assertive]"),
+      ).toHaveCount(1);
+      await expect(page.locator("main [role=status]")).toHaveCount(0);
+      await page.getByText("再試行").click();
+      await expect(page.locator(".zfb-route-announcer")).toContainText(
+        "Release",
+      );
+      await expect(page.locator("main .zui-notice")).toHaveCount(0);
+    },
+  );
 test("superseded route, retry at failed URL, no stale busy or duplicate handlers", async ({
   page,
 }) => {
@@ -60,7 +180,7 @@ test("superseded route, retry at failed URL, no stale busy or duplicate handlers
     { times: 1 },
   );
   await page.getByText("次の記事へ").click();
-  await expect(page.getByRole("alert")).toContainText(
+  await expect(page.locator("main .zui-notice")).toContainText(
     "記事を読み込めませんでした",
   );
   await expect(page.locator("#route-status")).toBeHidden();

@@ -54,10 +54,13 @@ export function installMotion({
   let pending: TransitionBeforePreparationEvent | undefined;
   let committed: AbortSignal | undefined;
   let timer = 0;
-  function finish() {
+  function stopLoading() {
     clearTimeout(timer);
+    if (!indicator.hidden) indicator.hidden = true;
+  }
+  function finish() {
+    stopLoading();
     pending = undefined;
-    indicator.hidden = true;
   }
   document.addEventListener(
     "zfb:before-preparation",
@@ -83,6 +86,9 @@ export function installMotion({
       event.loader = async () => {
         try {
           await load();
+          // The document is ready. A slow native transition must not trigger
+          // loading UI. Keep request ownership through the swap for focus.
+          if (pending === event) stopLoading();
         } catch (error) {
           if (pending === event) finish();
           throw error;

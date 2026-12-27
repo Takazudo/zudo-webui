@@ -4,11 +4,14 @@ export type NoticeProps = {
   tone?: "default" | "busy" | "info" | "success" | "warning" | "error";
   children: Child;
   urgent?: boolean;
+  /** Disable only when another live region already announces this message. */
+  announce?: boolean;
   id?: string;
 };
 export function Notice({
   tone = "default",
   urgent,
+  announce = true,
   id,
   children,
 }: NoticeProps) {
@@ -17,8 +20,8 @@ export function Notice({
       id={id}
       class="zui-notice"
       data-tone={tone}
-      role={urgent ? "alert" : "status"}
-      aria-atomic="true"
+      role={announce ? (urgent ? "alert" : "status") : undefined}
+      aria-atomic={announce ? "true" : undefined}
     >
       <Icon name={tone === "default" ? "copy" : tone} />
       <div>{children}</div>
