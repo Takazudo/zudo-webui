@@ -242,6 +242,19 @@ html:root {
   color: var(--color-zui-on-selection);
 }
 @media (pointer: coarse) {
+  /* Reserve a row for persistent actions so they never cover a code line. */
+  article.zd-content .code-block-wrapper {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--spacing-zui-ui-item);
+  }
+  article.zd-content .code-buttons {
+    position: static;
+    grid-row: 1;
+    justify-content: flex-end;
+    opacity: 1;
+  }
+  :root article.zd-content .code-btn,
   :root :is(header[data-header], dialog.z-modal, .sg-workbench-toolbar) button,
   :root :is(.sg-chip, .sg-seg-btn, .sg-copy-btn),
   :root [data-zfb-island="PreviewTokensButton"] button {

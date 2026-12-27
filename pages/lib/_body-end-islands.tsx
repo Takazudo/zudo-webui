@@ -20,6 +20,64 @@ import { Island } from "@takazudo/zfb";
 import EngineRoutePreviewTokenPanelBootstrap from "./_engine-route-preview-token-panel-bootstrap";
 import { previewTokenPanelCaptureScript } from "@takazudo/zudo-sg/token-tweak";
 
+// The router records absolute scroll offsets for reload. Reflow can move a
+// chapter heading without a scroll event, leaving that offset on the wrong
+// paragraph. Follow only a fragment the reader is still positioned at.
+function keepChapterAnchor() {
+  let position = 0;
+  const observer = new ResizeObserver(([entry]) => {
+    const heading = entry.target;
+    if (
+      !heading.isConnected ||
+      !heading.matches(":target") ||
+      scrollY !== position
+    )
+      return;
+    if (
+      document.activeElement !== document.body &&
+      !heading.contains(document.activeElement)
+    )
+      return;
+    // The sidebar transition changes line wrapping over several frames.
+    // Follow the heading's actual width, including the last frame.
+    if (Math.abs(offset(heading)) > 1) {
+      heading.scrollIntoView({ behavior: "instant" });
+      position = scrollY;
+    }
+  });
+  function offset(heading: Element) {
+    return (
+      heading.getBoundingClientRect().top -
+      parseFloat(getComputedStyle(heading).scrollMarginTop)
+    );
+  }
+  function remember(reload = false) {
+    observer.disconnect();
+    if (!location.hash || !location.pathname.startsWith("/docs/")) return;
+    const heading = document.querySelector(
+      "article.zd-content :is(h1,h2,h3,h4,h5,h6):target",
+    );
+    if (
+      heading &&
+      (reload ||
+        Math.abs(offset(heading)) < heading.getBoundingClientRect().height / 2)
+    ) {
+      position = scrollY;
+      observer.observe(heading);
+    }
+  }
+  addEventListener("pageshow", (event) => {
+    // A reload can precede the router's scrollend update. Honor the fragment
+    // on explicit reloads, leaving back/forward scroll restoration intact.
+    const [navigation] = performance.getEntriesByType(
+      "navigation",
+    ) as PerformanceNavigationTiming[];
+    remember(!event.persisted && navigation?.type === "reload");
+  });
+  addEventListener("hashchange", () => remember());
+  document.addEventListener("zfb:page-load", () => remember());
+}
+
 /**
  * The body-end islands this starter mounts. Currently just the preview
  * token panel bootstrap the header trigger opens.
@@ -27,6 +85,7 @@ import { previewTokenPanelCaptureScript } from "@takazudo/zudo-sg/token-tweak";
 export function BodyEndIslands(): Description {
   return (
     <>
+      <script rawHtml={`(${keepChapterAnchor.toString()})()`} />
       {/* Capture pre-hydration clicks; the bootstrap drains this once it loads. */}
       <script rawHtml={previewTokenPanelCaptureScript()} />
       <Island when="load">
