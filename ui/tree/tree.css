@@ -10,6 +10,7 @@
   font: 400 var(--text-zui-ui-label)/1.5 var(--font-zui-sans);
   color: var(--color-zui-fg);
   isolation: isolate;
+  container: zui-tree / inline-size;
 }
 .zui-tree *,
 .zui-tree *::before,
@@ -143,7 +144,17 @@
   background: var(--color-zui-selection);
   color: var(--color-zui-link);
   border-color: currentColor;
-  border-inline-start-width: 0.1875rem;
+  position: relative;
+}
+/* Paint the heavier edge without moving the centered SVG. */
+.zui-tree [data-contains-current] .zui-tree-mark::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: 0.125rem;
+  background: currentColor;
+  pointer-events: none;
 }
 @media (hover: hover) {
   .zui-tree .zui-tree-row > :is(button, a):hover {
@@ -166,6 +177,62 @@
   }
 }
 
+/* An embedded rail can be much narrower than the page. Put indentation
+   inside the label hit target and give text priority over decorative icons. */
+@container zui-tree (inline-size < 12rem) {
+  .zui-tree > ul {
+    --tree-step: min(0.625rem, 7cqi);
+    --tree-pad: min(0.5rem, 7cqi);
+  }
+  .zui-tree li > ul {
+    padding-inline-start: 0;
+  }
+  .zui-tree-icon {
+    display: none;
+  }
+  .zui-tree li {
+    --tree-start: min(
+      35cqi,
+      calc(var(--tree-pad) + var(--tree-depth) * var(--tree-step))
+    );
+  }
+  .zui-tree ul ul > li::before,
+  .zui-tree ul ul > li::after {
+    inset-inline-start: calc(var(--tree-start) - var(--tree-step));
+  }
+  .zui-tree ul ul > li::after {
+    inline-size: calc(var(--tree-step) * 0.7);
+  }
+  .zui-tree-row:has(> [aria-current])::before {
+    inset-inline-start: 0;
+  }
+  .zui-tree .zui-tree-row > :first-child {
+    padding-inline-start: 0;
+  }
+  .zui-tree-text {
+    margin-inline-start: var(--tree-start);
+  }
+}
+/* Below this width two side-by-side actions leave too little room to
+   read a label. Keep the disclosure at the inline end on its own line. */
+@container zui-tree (inline-size < 7.5rem) {
+  .zui-tree-row,
+  .zui-tree .zui-tree-row > .zui-tree-folder {
+    flex-direction: column;
+    gap: 0;
+  }
+  .zui-tree .zui-tree-row > :first-child,
+  .zui-tree-folder .zui-tree-text {
+    flex: auto;
+    align-self: stretch;
+  }
+  .zui-tree .zui-tree-row > .zui-tree-toggle,
+  .zui-tree-folder > .zui-tree-mark {
+    align-self: flex-end;
+    margin-block-start: 0;
+  }
+}
+
 /* Example regions own their density and surface. */
 .zui-tree-pair {
   display: grid;
@@ -179,7 +246,7 @@
 }
 .zui-tree-example > :is(label, output):not([hidden]) {
   display: block;
-  padding: var(--spacing-zui-ui-group) var(--spacing-zui-ui-inset);
+  padding: var(--spacing-zui-ui-group) min(5%, var(--spacing-zui-ui-inset));
 }
 .zui-tree-example input {
   display: block;

@@ -227,3 +227,157 @@ test.describe("coarse pointer", () => {
     await expect(pages.locator("[aria-current]")).toBeHidden();
   });
 });
+
+async function expectAlignedChevrons(tree: Locator) {
+  const centers = await tree
+    .locator(".zui-tree-mark svg:visible")
+    .evaluateAll((icons) =>
+      icons.map((icon) => {
+        const rect = icon.getBoundingClientRect();
+        return rect.left + rect.width / 2;
+      }),
+    );
+  expect(centers.length).toBeGreaterThan(1);
+  expect(Math.max(...centers) - Math.min(...centers)).toBeLessThanOrEqual(1);
+}
+
+for (const size of [16, 20, 24]) {
+  test(
+    "folded-current emphasis does not move the SVG at " + size + "px",
+    async ({ page }) => {
+      const tree = await preview(page);
+      await page
+        .locator("html")
+        .evaluate((el, n) => (el.style.fontSize = n + "px"), size);
+      const toggle = tree.getByRole("button", { name: /「音作りの基本」/ });
+      await toggle.click();
+      await expect(toggle).toHaveAttribute("data-contains-current", "");
+      await expectAlignedChevrons(tree);
+      await tree.evaluate((el) => el.setAttribute("dir", "rtl"));
+      await expectAlignedChevrons(tree);
+    },
+  );
+}
+
+test.describe("narrow coarse rails", () => {
+  // The 390×844 device has a 195×422 CSS viewport at 200% browser zoom.
+  test.use({ hasTouch: true, viewport: { width: 195, height: 422 } });
+  for (const embedded of [true, false]) {
+    test(
+      embedded ? "embedded catalog frame" : "standalone preview",
+      async ({ page }) => {
+        if (embedded) await page.goto("/components/tree/");
+        else await preview(page);
+        const surface = embedded ? page.frameLocator("iframe").first() : page;
+        const html = surface.locator("html");
+        await expect(html).toHaveAttribute("data-sg-preview-hydrated", "1");
+        for (const size of [16, 20, 24]) {
+          await html.evaluate(async (el, size) => {
+            el.style.fontSize = size + "px";
+            await document.fonts.ready;
+          }, size);
+          const tree = surface.locator(".zui-tree").first();
+          const toggle = tree.getByRole("button", { name: /「音作りの基本」/ });
+          const link = tree.getByRole("link", { name: "音作りの基本" });
+          const text = link.locator(".zui-tree-text");
+          const metrics = await tree.evaluate((el) => {
+            const bounds = el.getBoundingClientRect();
+            const rows = [...el.querySelectorAll(".zui-tree-row")].filter(
+              (row) => row.getClientRects().length,
+            );
+            return {
+              overflow: Math.max(
+                el.scrollWidth - el.clientWidth,
+                document.documentElement.scrollWidth -
+                  document.documentElement.clientWidth,
+              ),
+              hits: rows.flatMap((row) =>
+                Array.from(row.children, (child) => {
+                  const r = child.getBoundingClientRect();
+                  return [
+                    r.width,
+                    r.height,
+                    r.left - bounds.left,
+                    bounds.right - r.right,
+                  ];
+                }),
+              ),
+              labels: rows.map(
+                (row) =>
+                  row.querySelector(".zui-tree-text")!.getBoundingClientRect()
+                    .width,
+              ),
+            };
+          });
+          expect(metrics.overflow).toBe(0);
+          expect(Math.min(...metrics.labels)).toBeGreaterThanOrEqual(
+            0.875 * size,
+          );
+          for (const [w, h, start, end] of metrics.hits) {
+            expect(Math.min(w!, h!)).toBeGreaterThanOrEqual(44);
+            expect(Math.min(start!, end!)).toBeGreaterThanOrEqual(-1);
+          }
+          // Tap the actual first glyph. A zero-width span can paint over its
+          // sibling button even if measuring only the outer row reports no overflow.
+          const position = await text.evaluate((el) => {
+            const range = new Range();
+            range.setStart(el.firstChild!, 0);
+            range.setEnd(el.firstChild!, 1);
+            const glyph = range.getBoundingClientRect(),
+              bounds = el.getBoundingClientRect();
+            return {
+              x: glyph.left - bounds.left + glyph.width / 2,
+              y: glyph.top - bounds.top + glyph.height / 2,
+            };
+          });
+          await text.tap({ position });
+          await expect(link).toHaveAttribute("aria-current", "page");
+          await expect(toggle).toHaveAttribute("aria-expanded", "true");
+          await tree.getByRole("link", { name: "ADSR と音の輪郭" }).tap();
+          await toggle.tap();
+          await expect(toggle).toHaveAttribute("data-contains-current", "");
+          await expect(tree.locator("[aria-current]")).toHaveText(
+            "ADSR と音の輪郭",
+          );
+          await expectAlignedChevrons(tree);
+          await toggle.tap();
+        }
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth - innerWidth,
+          ),
+        ).toBe(0);
+      },
+    );
+  }
+});
+
+test("a 49px folder rail retains one whole-row button and first-line guides", async ({
+  browser,
+}) => {
+  const page = await browser.newPage({
+    hasTouch: true,
+    viewport: { width: 195, height: 422 },
+    locale: "ja",
+    reducedMotion: "reduce",
+  });
+  try {
+    const tree = await preview(page, "Folders");
+    await page.locator("html").evaluate((el) => (el.style.fontSize = "24px"));
+    await page
+      .locator(".zui-tree-example")
+      .evaluate((el) => (el.style.inlineSize = "49px"));
+    for (const dir of ["ltr", "rtl"]) {
+      await tree.evaluate((el, dir) => el.setAttribute("dir", dir), dir);
+      await geometry(tree, 24, true);
+      const root = tree.getByRole("button", { name: /「はじめに」/ });
+      await expect(root).toHaveCSS("width", "49px");
+      await root.locator(".zui-tree-mark").tap();
+      await expect(root).toHaveAttribute("aria-expanded", "false");
+      await root.locator(".zui-tree-text").tap();
+      await expect(root).toHaveAttribute("aria-expanded", "true");
+    }
+  } finally {
+    await page.close();
+  }
+});

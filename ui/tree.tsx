@@ -215,11 +215,12 @@ export function Tree(props: TreeProps) {
     const disabled = computed(() => !ready.value);
     return (
       <li
+        style={{ "--tree-depth": String(depth) }}
         hidden={computed(
           () => results.value !== null && !results.value.has(node.id),
         )}
       >
-        <div class="zui-tree-row" style={{ "--tree-depth": String(depth) }}>
+        <div class="zui-tree-row">
           {node.href !== undefined ? (
             <a
               id={prefix + "/" + encodeURIComponent(node.id)}
