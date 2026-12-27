@@ -1,0 +1,75 @@
+---
+title: "領域別の密度と組版"
+description: "ツールバー、長文、キャンバスが同じ画面で共存するための単位と名前。"
+sidebar_position: 6
+---
+
+## 密度は領域ごとに選ぶ
+
+画面全体の基準文字サイズを固定しない。`html` は利用者の設定を引き継ぐ。以下の px 換算は基準が 16px の時の目安。
+
+| 用途 | 基準 | 16px 時 |
+| --- | --- | --- |
+| UI ラベル | 0.875rem | 14px |
+| 操作の最小高さ | 1.75rem / 2.25rem | 28 / 36px |
+| 一覧の行の最小高さ | 2rem / 2.5rem | 32 / 40px |
+| 近い操作の間隔 | 0.25rem / 0.375rem | 4 / 6px |
+| 操作グループの間隔 | 0.5rem / 0.75rem | 8 / 12px |
+| パネルの内側 | 0.75rem / 1rem | 12 / 16px |
+| 本文 | 1.0625rem、行高 1.8 | 17px |
+| 段落間 | 本文の 1em | 17px |
+| 罫線・ボタンの角 | 1px / 4px | 固定 |
+
+左の値がコンパクト、右が標準。タッチ操作は高さを `max(44px, var(--size-zui-ui-control))` にし、アイコンだけの操作は横幅も確保する。長文の折り返しに備え、固定高を避ける。
+
+
+## 文字と作業面の倍率を分ける
+
+ルートの文字は 100% を引き継ぐ。ページズームは画面全体を拡大するが、ブラウザーの既定文字サイズを変えたときに文字と余白が一緒に育つのは rem を使った部分だ。基準が 20px なら操作は 35 / 45px、本文は 21.25px。24px なら 42 / 54px と 25.5px になる。
+
+UI と本文は Noto Sans、和文は Noto Sans JP。本文の英字見出しは利用許諾のあるローカルの Futura を優先し、次に Jost、和文は Noto Sans JP を使う。いずれも見出しの太さは 400。見出しの倍率や文中の記号は em でその場所の文字に合わせる。
+
+編集欄とプレビューを横に並べるときは、編集側だけを compact にする。次の例では本文の中から操作部を standard に戻している。[実際の入れ子](/components/density/)でラベルと段落を測れる。
+
+```html
+<section class="zui-ui" data-density="compact">
+  <label>原稿<textarea></textarea></label>
+  <article class="zui-prose">
+    <h2>今週の記録</h2>
+    <p>編集した原稿のプレビューです。</p>
+    <div data-density="standard">
+      <a class="zui-action" href="/tokens/">基準値</a>
+    </div>
+  </article>
+</section>
+```
+
+```css
+.draft {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--spacing-zui-ui-group);
+}
+.draft textarea { max-inline-size: 100%; }
+@media (max-width: 55em) {
+  .draft { grid-template-columns: minmax(0, 1fr); }
+}
+```
+
+外側の section に draft を追加して使う。段落の間隔は本文の 1em。文書のズームは本文内で管理し、周囲の密度で倍率を上書きしない。図の座標と書き出し解像度も別に保つ。px を残すのは 1px の線、独立操作の 4px の角、タッチの下限 44px、キャンバスの物理寸法とドラッグの座標。たとえば図の単位は 16px のままにし、ツールバーだけを広げる。
+
+## Tree
+
+ナビゲーション、Doc Cloud の文書一覧、Website Planner のページ一覧には同じ Tree を使う。まず項目がページを持つか、子を持つかを別々に調べる。
+
+| 項目 | 名前を押す | 行末の印 |
+| --- | --- | --- |
+| 子のあるページ | ページへ移動 | 独立したボタンで開閉 |
+| フォルダー | 行全体が一つの開閉ボタン | 同じボタンの一部 |
+| 末端のページ | ページへ移動 | なし |
+
+閉じた枝は chevron-right、開いた枝は chevron-down。階層が深くても行末の列を揃え、開閉領域は一辺 1.5rem、粗いポインターでは max(44px, 1.5rem) 以上にする。左の 1px 破線は縦線から各行へ曲げ、最後の子が折り返しても一行目の中心で止める。地図の接続線は図の座標で別に描く。
+
+現在のページは位置の印と aria-current="page" で示す。開閉ボタンには項目名と aria-expanded を付ける。Enter や Space で開閉しても URL と現在位置を変えない。親を閉じても子孫の展開状態は保存する。検索中だけ一致した項目の祖先を開き、検索を消すと元の状態に戻す。
+
+アイコンは zudo-icons の Rounded から book-open など意味を示す ID で選ぶ。色は currentColor、寸法は em。装飾 SVG は aria-hidden="true" とし、アイコンだけのボタンには「企画書の子ページを開く」のように対象と操作を含む名前を付ける。
