@@ -251,3 +251,32 @@ test("standalone CSS in a consumer with its own root size and local roles", asyn
     "rgb(42, 50, 72)",
   );
 });
+
+test("B chrome keeps square surfaces and local typography", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.getByRole("button", { name: /表示設定/ }).click();
+  await expect(page.getByRole("dialog")).toHaveCSS("border-radius", "0px");
+  await expect(page.getByRole("radiogroup")).toHaveCSS("border-radius", "0px");
+  await page.keyboard.press("Escape");
+  await page.goto("/docs/getting-started/");
+  const heading = page.locator("article.zd-content h1").first();
+  await expect(heading).toHaveCSS("font-weight", "400");
+  await expect(heading).toHaveCSS("color", "rgb(67, 65, 62)");
+  await expect(heading).toHaveCSS("font-size", "26.4px");
+  await page.goto("/components/");
+  await expect(page.locator(".sg-search-field")).toHaveCSS(
+    "border-radius",
+    "0px",
+  );
+  await expect(page.locator(".sg-search-field")).toHaveCSS(
+    "border-color",
+    "rgb(124, 123, 120)",
+  );
+  await expect(page.locator(".sg-chip").first()).toHaveCSS(
+    "border-radius",
+    "0px",
+  );
+});

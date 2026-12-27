@@ -2,6 +2,14 @@ html:root {
   font-size: 100%;
 }
 :root:not([data-sg-preview-doc]) {
+  --radius-DEFAULT: 0;
+  --radius-lg: 0;
+  --radius-md: 0;
+  --radius-sm: 0;
+  --radius-full: 0;
+  --zd-selection-bg: var(--color-zui-selection);
+  --zd-selection-fg: var(--color-zui-on-selection);
+  --zd-accent-hover: var(--color-zui-link);
   --zd-bg: var(--color-zui-bg);
   --zd-fg: var(--color-zui-fg);
   --zd-surface: var(--color-zui-panel);
@@ -28,7 +36,6 @@ html:root {
   min-height: 100dvh;
 }
 .zui-home header,
-.zui-home nav,
 .zui-brand,
 .zui-home nav a {
   display: flex;
@@ -61,8 +68,7 @@ html:root {
 .zui-home nav a {
   color: var(--color-zui-link);
   min-height: max(var(--size-zui-ui-control), var(--size-zui-ui-touch));
-  gap: var(--spacing-zui-ui-item);
-  text-decoration: underline;
+
   text-underline-offset: 0.25em;
 }
 .zui-symbol svg {
@@ -112,10 +118,25 @@ html:root {
   min-height: max(var(--size-zui-ui-touch), var(--size-zui-ui-control));
 }
 .zui-demo input {
-  appearance: auto;
-  accent-color: var(--color-zui-primary);
+  appearance: none;
+  border: 1px solid var(--color-zui-field-border);
+  border-radius: 50%;
+  background: var(--color-zui-bg);
+  flex: none;
   width: 1.1em;
   height: 1.1em;
+}
+.zui-demo input:checked {
+  background: radial-gradient(
+    circle,
+    var(--color-zui-primary) 47%,
+    var(--color-zui-bg) 49%
+  );
+}
+@media (forced-colors: active) {
+  .zui-demo input {
+    appearance: auto;
+  }
 }
 .zui-demo fieldset {
   display: flex;
@@ -161,5 +182,56 @@ html:root {
 @media (min-width: 67em) {
   .zui-home main {
     gap: 4rem;
+  }
+}
+
+/* Keep package chrome separate from rendered examples and iframe content. */
+:root:not([data-sg-preview-doc])
+  :is(
+    dialog.z-modal,
+    [data-zd-appearance] [role="radiogroup"],
+    [data-zd-appearance] [role="radio"],
+    .sg-workbench-toolbar,
+    .sg-search-field,
+    .sg-chip,
+    .zd-content span.rounded-full
+  ) {
+  border-radius: var(--radius-zui-surface);
+}
+:root .sg-search-field {
+  border-color: var(--color-zui-field-border);
+}
+:root .sg-search-field:focus-within {
+  outline: 0.15rem solid var(--color-zui-focus);
+  outline-offset: 0.15rem;
+}
+:root :is(header[data-header], footer[data-footer], #desktop-sidebar) {
+  background: var(--color-zui-panel);
+  border-color: var(--color-zui-border);
+}
+:root header[data-header] a.text-title {
+  font: 400 1.4rem/1.4 var(--font-zui-display);
+  color: var(--color-zui-primary);
+}
+:root:not([data-sg-preview-doc])
+  article.zd-content
+  :is(h1, h2, h3, h4):not(.zui-sample *) {
+  font-family: var(--font-zui-display);
+  font-weight: 400;
+  color: var(--color-zui-fg);
+}
+:root article.zd-content h1 {
+  font-size: clamp(1.65rem, 4vw, 2rem);
+  line-height: 1.45;
+}
+:root article.zd-content h2:not(.zui-sample *) {
+  font-size: 1.45rem;
+  line-height: 1.5;
+}
+@media (pointer: coarse) {
+  :root :is(header[data-header], dialog.z-modal, .sg-workbench-toolbar) button,
+  :root .sg-chip {
+    min-block-size: var(--size-zui-ui-touch);
+    min-inline-size: var(--size-zui-ui-touch);
   }
 }

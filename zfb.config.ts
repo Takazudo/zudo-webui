@@ -10,6 +10,8 @@ export default defineConfig({
       ...zudoDoc({
         siteName: "zudo-webui",
         defaultLocale: "ja",
+        themePack: "classic",
+        themePacks: ["classic"],
         headerNav: [
           { label: "使い方", path: "/docs/getting-started/" },
           {
