@@ -54,3 +54,23 @@ test("find the layout guide, navigate by keyboard and reload the Tree link", asy
   await page.reload();
   await expect(page.locator("#tree")).toBeInViewport();
 });
+
+test("token namespaces preserve literal wildcards in every row", async ({
+  page,
+}) => {
+  await page.goto("/docs/colors/");
+  const table = page.getByRole("table").filter({
+    has: page.getByRole("columnheader", { name: "名前空間" }),
+  });
+  const cells = table.locator("tbody td:first-child");
+  expect(await cells.allInnerTexts()).toEqual([
+    "--palette-zui-*",
+    "--color-zui-*",
+    "--font-zui-*、--text-zui-*、--leading-zui-*",
+    "--size-zui-*、--spacing-zui-*",
+    "--radius-zui-*",
+    "--zw-spacing-*",
+    "--draft-*",
+  ]);
+  await expect(cells.locator("code")).toHaveCount(10);
+});
