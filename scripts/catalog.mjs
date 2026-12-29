@@ -3,6 +3,7 @@
 import { globSync, readFileSync, writeFileSync } from "node:fs";
 import { load } from "cheerio";
 import config from "../cloudflare.config.ts";
+import { products } from "../src/examples/fixtures.ts";
 const { worker } = config;
 
 const indexPath = "dist/search-index.json";
@@ -14,6 +15,12 @@ const escape = (value) =>
     .replaceAll("&", "&amp;")
     .replaceAll('"', "&quot;")
     .replaceAll("<", "&lt;");
+const exampleDescriptions = new Map(
+  Object.entries(products).map(([id, [, description]]) => [
+    "/examples/" + id + "/",
+    description,
+  ]),
+);
 const localized = {
   "/components/": "コンポーネント",
   "/tokens/": "デザイントークン",
@@ -31,7 +38,12 @@ for (const file of [
     $("title")
       .text()
       .split(/ [｜|·] zudo-webui/)[0];
-  const description = $("article p, main p").first().text().trim();
+  // Filter the extraction tree only. Hidden comparison panes and empty
+  // states still belong in the emitted interactive pages.
+  const example = exampleDescriptions.get(path);
+  if (example)
+    $("main [hidden], main [aria-hidden=true], main template").remove();
+  const description = example ?? $("article p, main p").first().text().trim();
   const canonical = "https://" + worker.domains[0] + path;
   let tags = "";
   if (path === "/404.html" || path === "/components/preview/") {
@@ -57,18 +69,33 @@ for (const file of [
           '">';
     }
     if (path !== "/" && !path.startsWith("/docs/")) {
-      const body = $(
-        "article h2, article p, main h1, main p, main nav a, [data-sg-coll-item]",
+      const lines = $(
+        example
+          ? "main h1, main h2, main article p, main nav a"
+          : "article h2, article p, main h1, main p, main nav a, [data-sg-coll-item]",
       )
         .map((_, e) => $(e).text().trim())
-        .get()
-        .join("\n");
+        .get();
+      // The search widget excerpts the description first. Include each
+      // displayed declaration name once, even across scopes and themes.
+      let snippet = description;
+      if (path === "/tokens/") {
+        const names = $("article li code")
+          .map(
+            (_, e) =>
+              $(e)
+                .text()
+                .match(/^(--[\w-]+):/)?.[1],
+          )
+          .get();
+        snippet = ["CSS 変数の宣言と適用範囲", ...new Set(names)].join(" · ");
+      }
       search.push({
         id: "site-" + path.slice(1, -1).replaceAll("/", "-"),
         title,
-        body,
+        body: (example ? [...new Set(lines)] : lines).join("\n"),
         url: path,
-        description,
+        description: snippet,
       });
     }
   }

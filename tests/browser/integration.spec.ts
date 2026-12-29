@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { globSync, readFileSync } from "node:fs";
 import { load } from "cheerio";
+import { products } from "../../src/examples/fixtures";
 import { UI_TOKEN_VARIANTS } from "../../src/styleguide/token-manifest";
 
 test("site Tree preserves expansion while filtering and routes from the keyboard", async ({
@@ -60,21 +61,87 @@ test("all catalog frames hydrate from deep links, with adjacent usage guidance",
   expect(errors).toEqual([]);
 });
 
-test("Rounded semantic anchors and global search reach a working example", async ({
+test("Rounded semantic anchors and global search reach each described example", async ({
   page,
 }) => {
-  await page.goto("/collections/zudo-icons/#item-success");
-  await expect(page.locator("#item-success")).toBeVisible();
-  await expect(page.locator('[id^="item-"]')).toHaveCount(12);
-  await page.getByRole("button", { name: "検索", exact: true }).click();
-  await page.locator("[data-search-input]:visible").fill("Website Planner");
-  await expect(
-    page.getByRole("dialog").getByRole("article").first(),
-  ).toContainText("Website Planner");
-  await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/\/examples\/plan\/$/);
-  await expect(page.locator("main[data-ready=true]")).toBeVisible();
+  const entries: { url: string; body: string }[] = await (
+    await page.request.get("/search-index.json")
+  ).json();
+  for (const [slug, [title, description]] of Object.entries(products)) {
+    const path = "/examples/" + slug + "/";
+    await page.goto("/collections/zudo-icons/#item-success");
+    await expect(page.locator("#item-success")).toBeVisible();
+    await expect(page.locator('[id^="item-"]')).toHaveCount(12);
+    await page.getByRole("button", { name: "検索", exact: true }).click();
+    const input = page.locator("[data-search-input]:visible");
+    await input.fill(title);
+    const link = page
+      .getByRole("dialog")
+      .getByRole("article")
+      .first()
+      .getByRole("link");
+    await expect(link).toHaveAttribute("href", path);
+    await expect(link.locator("p")).toBeVisible();
+    await expect(link.locator("p")).toHaveText(description);
+    await expect(link).toHaveAccessibleName(title + " " + description);
+    await input.press("Enter");
+    await expect(page).toHaveURL(path);
+    await expect(page.locator("main[data-ready=true]")).toBeVisible();
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+      "content",
+      description,
+    );
+    const body = entries.find((entry) => entry.url === path)!.body;
+    expect(body).not.toMatch(
+      /表示するページがありません|保存した記事はありません|#[a-f0-9]{6}/i,
+    );
+    expect(new Set(body.split("\n")).size).toBe(body.split("\n").length);
+  }
 });
+
+test("global search exposes every dashboard token", async ({ page }) => {
+  test.setTimeout(90000);
+  const names = new Set(UI_TOKEN_VARIANTS.map((row) => row.cssVar));
+  expect(names.size).toBeGreaterThan(0);
+  await page.goto("/docs/layout/");
+  const input = page.locator("[data-search-input]:visible");
+  const link = page
+    .getByRole("dialog")
+    .getByRole("article")
+    .first()
+    .getByRole("link");
+  await page.getByRole("button", { name: "検索", exact: true }).click();
+  for (const name of names) {
+    await input.fill(name);
+    await input.press("ArrowDown");
+    await expect(link).toHaveAttribute("href", "/tokens/");
+    await expect(link.locator("mark").first()).toBeVisible();
+    await expect(link.locator("mark").first()).toHaveText(name);
+    await expect(link).toHaveAccessibleName(
+      new RegExp("デザイントークン.*" + name),
+    );
+  }
+});
+
+for (const key of ["--color-zui-primary", "--size-zui-ui-control"]) {
+  test("Enter opens the dashboard for " + key, async ({ page }) => {
+    await page.goto("/docs/layout/");
+    await page.getByRole("button", { name: "検索", exact: true }).click();
+    const input = page.locator("[data-search-input]:visible");
+    await input.fill(key);
+    await expect(
+      page.getByRole("dialog").getByRole("article").first(),
+    ).toContainText(key);
+    await input.press("Enter");
+    await expect(page).toHaveURL("/tokens/");
+    await expect(
+      page
+        .locator("article li code")
+        .filter({ hasText: key + ":" })
+        .first(),
+    ).toBeVisible();
+  });
+}
 
 test("scoped CLI rows agree with the dashboard, preview and frame write policy", async ({
   page,
