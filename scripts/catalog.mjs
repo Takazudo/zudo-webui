@@ -2,9 +2,8 @@
 // Preserve emitted scripts, island markers, and recipe head equality byte-for-byte.
 import { globSync, readFileSync, writeFileSync } from "node:fs";
 import { load } from "cheerio";
-import config from "../cloudflare.config.ts";
 import { products } from "../src/examples/fixtures.ts";
-const { worker } = config;
+const siteOrigin = "https://zudo-webui.zudolab.dev";
 
 const indexPath = "dist/search-index.json";
 const search = JSON.parse(readFileSync(indexPath, "utf8"));
@@ -44,7 +43,7 @@ for (const file of [
   if (example)
     $("main [hidden], main [aria-hidden=true], main template").remove();
   const description = example ?? $("article p, main p").first().text().trim();
-  const canonical = "https://" + worker.domains[0] + path;
+  const canonical = siteOrigin + path;
   let tags = "";
   if (path === "/404.html" || path === "/components/preview/") {
     tags = '<meta name="robots" content="noindex">';
