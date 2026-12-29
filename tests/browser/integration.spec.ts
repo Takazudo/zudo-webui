@@ -19,8 +19,15 @@ test("site Tree preserves expansion while filtering and routes from the keyboard
   await query.clear();
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await nav.getByRole("link", { name: "Tree", exact: true }).press("Enter");
+  // The indicator persists on both pages. Wait for the destination itself
+  // before asking history to go back, including on a cold browser.
+  await expect(page).toHaveURL(/\/components\/tree\/$/);
+  await expect(
+    page.frameLocator("iframe").first().locator("html"),
+  ).toHaveAttribute("data-sg-preview-hydrated", "1");
   await expect(page.locator(".zui-route-status")).toHaveCount(1);
   await page.goBack();
+  await expect(page).toHaveURL(/4398\/$/);
   await expect(query).toBeVisible();
   await expect(page.locator(".zui-route-status")).toHaveCount(1);
 });
