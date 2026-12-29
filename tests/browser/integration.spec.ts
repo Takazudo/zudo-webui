@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { execFileSync } from "node:child_process";
-import { globSync, readFileSync } from "node:fs";
+import { cpSync, globSync, readFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import { load } from "cheerio";
 import { products } from "../../src/examples/fixtures";
 import { UI_TOKEN_VARIANTS } from "../../src/styleguide/token-manifest";
@@ -196,6 +197,40 @@ test("scoped CLI rows agree with the dashboard, preview and frame write policy",
         key,
       ),
     ).toBe(value);
+  }
+});
+
+test("published setup installs both consumers from a clean directory before e2e", async ({
+  page,
+}, testInfo) => {
+  await page.goto("/docs/toolchain/");
+  const commands = (await page.locator("article pre").allTextContents())
+    .join("\n")
+    .split("\n");
+  const root = commands.indexOf("mise exec -- pnpm install --frozen-lockfile");
+  const args = ["install", "--dir", "tests/consumers", "--frozen-lockfile"];
+  expect(root).toBeGreaterThanOrEqual(0);
+  expect(commands[root + 1]).toBe("mise exec -- pnpm " + args.join(" "));
+  expect(commands.indexOf("mise exec -- pnpm test:e2e")).toBeGreaterThan(
+    root + 1,
+  );
+
+  // Install from the populated store in a fresh Playwright output directory.
+  // The bundle script also rejects inputs resolved above the fixture.
+  const cwd = testInfo.outputPath("setup");
+  const consumers = join(cwd, "tests/consumers");
+  cpSync("tests/consumers", consumers, {
+    recursive: true,
+    filter: (path) => basename(path) !== "node_modules",
+  });
+  execFileSync("pnpm", [...args, "--offline"], { cwd });
+  for (const renderer of ["react", "preact"]) {
+    const bundle = execFileSync(process.execPath, ["bundle.mjs", renderer], {
+      cwd: consumers,
+      maxBuffer: 2 ** 21,
+    });
+    expect(bundle.length).toBeGreaterThan(0);
+    console.log(renderer, "clean consumer bytes", bundle.length);
   }
 });
 
