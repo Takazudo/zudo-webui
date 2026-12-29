@@ -4,11 +4,12 @@
 
 ## Local checks
 
-Use mise with the committed pins. The private host needs no environment secrets. The project uses the default create-zudo-sg 0.5.9 scaffold, zfb and its runtime and Markdown WASM at 10.2.0, zudo-doc 19.3.1, SG 0.16.7, zdtp 0.12.0 and zudo-icons 0.3.0.
+Use mise with the committed pins. The private host needs no environment secrets. The site at https://zudo-webui.zudolab.dev/ uses the create-zudo-sg 0.5.10 toolchain, zfb and its runtime and Markdown WASM at 10.2.0, zudo-doc 19.3.1, SG 0.16.8, zdtp 0.12.0 and zudo-icons 0.3.0.
 
 ```sh
 mise install
 mise exec -- pnpm install --frozen-lockfile
+mise exec -- pnpm --dir tests/consumers install --frozen-lockfile
 mise exec -- pnpm gen-registry
 mise exec -- pnpm gen-token-manifest
 mise exec -- pnpm check
@@ -17,9 +18,11 @@ mise exec -- pnpm build
 mise exec -- pnpm check:links
 mise exec -- pnpm exec playwright install chromium --only-shell
 mise exec -- pnpm test:e2e
+mise exec -- pnpm exec playwright test -c tests/docs.playwright.ts
+mise exec -- pnpm exec playwright test -c tests/examples.playwright.ts
 ```
 
-Use `mise exec -- pnpm dev` on port 4397. Playwright serves the completed dist on loopback port 4398 with Python 3. Rebuild after source changes. The PR matrix runs unit and type checks, links, and Chromium in separate jobs. Each entry point regenerates its inputs. CI compares the four generated outputs byte for byte. Restart dev after adding a story or stylesheet.
+Use `mise exec -- pnpm dev` on port 4397. Playwright serves the completed dist on loopback port 4398 with Python 3. Rebuild after source changes. CI runs unit and type checks, a production crawl and three Chromium suites against the built files. See [DEPLOY.md](DEPLOY.md) for the isolated dry run and production gates. Each entry point regenerates its inputs. CI compares the four generated outputs byte for byte. Restart dev after adding a story or stylesheet.
 
 | Route | Surface |
 | --- | --- |
@@ -28,13 +31,16 @@ Use `mise exec -- pnpm dev` on port 4397. Playwright serves the completed dist o
 | /components/ | SG catalog |
 | /components/density/ | Density workbench |
 | /components/preview/?slug=density&variant=Nested | SG frame with an SSR shell and hydrated story |
-| /tokens/ | Declared defaults |
+| /tokens/ | Defaults and scoped CSS declarations |
+| /collections/zudo-icons/ | Rounded semantic IDs and deep links such as #item-success |
+| /examples/ | Doc Cloud, Team Posts, Pattern Gen and Website Planner |
+| /recipes/ | Route history and transitions |
 | /404.html | Static error document |
 | /zudo-ui.css | Standalone component CSS |
 
 ## Integration contract
 
-Keep route ownership in the packages. The host uses zfb's zudo-react runtime and strict Wind scanning across pages, src and ui, with the owned-v1 reset. The doc panel stays off. The SG preview panel uses the registered body-end bootstrap and manifest tabs. All package routes use the same chrome bindings. The host guide in src/config/docs is active until the chapter owner supplies src/content/docs, which must include getting-started.mdx.
+Keep route ownership in the packages. The host uses zfb's zudo-react runtime and strict Wind scanning across pages, src and ui, with the owned-v1 reset. The doc panel stays off. The SG preview panel uses the registered body-end bootstrap and manifest tabs. All package routes use the same chrome bindings. The site Tree uses the twelve titles and positions in src/content/docs. The host installs one persistent motion island. The recipe owns its separate persistent island. Examples use independent local state and normal page navigation.
 
 Add each component in its own ui subdirectory with a unique slug. Use `ui/tree*/`, `ui/button*/`, `ui/notice*/`, `ui/dialog*/`, `ui/icons*/` and `ui/motion*/` independently. The story file ends in .stories.tsx, with a default StoryMeta and named Story exports. The density story is a working example. All CSS under ui is discovered in sorted relative order. Keep selectors local to the component, and avoid duplicate imports. No owner edits a shared barrel or generated file. Add unit tests in tests or ui and Playwright specs in tests/browser.
 
@@ -57,7 +63,7 @@ Use **system**, **light** or **dark**. The root shares the doc preference key `z
 
 ## B tokens
 
-Use --palette-zui-* for raw light and dark swatches, --color-zui-* for semantic roles, and component variables on the element using them. For example, bind a row's min-block-size to max(var(--size-zui-ui-row), var(--size-zui-ui-touch)) on that row. Avoid inherited aliases computed above a local override. The strict manifest reads only ui-tokens.css. Its displayed defaults describe standard density. Compact overrides, restored standard values and the coarse pointer floor live in scopes.css until scoped manifests are available.
+Use --palette-zui-* for raw light and dark swatches, --color-zui-* for semantic roles, and component variables on the element using them. For example, bind a row's min-block-size to max(var(--size-zui-ui-row), var(--size-zui-ui-touch)) on that row. Avoid inherited aliases computed above a local override. The scoped manifest reads both ui-tokens.css and scopes.css. Its unconditional defaults describe standard density. The dashboard also lists compact overrides, restored standard values and the coarse pointer floor. Multi-scope names are read-only in the preview.
 
 | At a 16px user root | Compact | Standard |
 | --- | --- | --- |
@@ -69,3 +75,34 @@ Use --palette-zui-* for raw light and dark swatches, --color-zui-* for semantic 
 Root text stays at 100%. The document, physical canvas unit and 1em paragraph gap are independent of density. Use square surfaces and rows, 4px for independent actions, and a 44px floor for coarse input. Hairlines are decorative. Use field-border for essential boundaries and focus for focus rings. Pair notice state with words and an accessible announcement. Use on-unread over unread and omit the count when zero.
 
 Import Rounded leaves by semantic ID, e.g. `@takazudo/zudo-icons/styles/rounded/icons/book-open` (default), and `toSVG` from `@takazudo/zudo-icons/svg`. The host wraps decorative currentColor SVG in .zui-symbol with em dimensions and visible text. Give icon-only buttons an accessible name.
+
+
+## 公開 UI の使い方
+
+このリポジトリは非公開設定のビルド用パッケージです。npm への公開は行いません。ビルドした CSS は `zudo-webui/style.css` から読み込めます。別のアプリからは `/zudo-ui.css` を読み込みます。zudo-react の実装は `ui/index.ts`、意味ごとのアイコンは `zudo-webui/icons` で確認できます。
+
+```tsx
+import { Button, Tree, treeAncestors } from "zudo-webui";
+import { signal } from "@takazudo/zfb/zudo-react";
+
+export function Guide() {
+  const nodes = [{ id: "guide", label: "使い方", children: [
+    { id: "layout", label: "組版", href: "/docs/layout/" },
+  ] }];
+  const current = signal<string | null>("layout");
+  const expanded = signal(treeAncestors(nodes, current.value));
+  return <section data-density="compact">
+    <Tree id="guide-index" label="目次" nodes={nodes}
+      currentId={current} expandedIds={expanded}
+      onExpandedChange={ids => { expanded.value = ids; }}
+      onActivate={node => { current.value = node.id; }} />
+    <Button icon="copy" on:click={() => navigator.clipboard.writeText(location.href)}>
+      リンクをコピー
+    </Button>
+  </section>;
+}
+```
+
+- `.zui-tree` は名前付きの nav と入れ子のリストを使います。`.zui-tree-row` 内のページリンクと `.zui-tree-toggle` は兄弟です。開閉ボタンには操作名、aria-controls、aria-expanded を付けます。ページのないフォルダーでは `.zui-tree-folder` を行全体に使います。末端には開閉を付けません。現在のページは aria-current="page" で示します。[キーボードと検索の仕様](ui/tree/README.md)も確認してください。
+- `.zui-button` は type="button" のボタンです。data-tone は primary、secondary、destructive から選びます。処理中は disabled と aria-busy を設定し、進行中の操作を文言で示します。図柄は aria-hidden にし、図柄だけの操作には名前を付けます。
+- [独立した利用例](tests/consumers/)では同じマークアップと CSS を React と Preact で検証します。React は SG の外部プレビューと通信します。文書エンジンの peer 依存はインストールせず、バンドルにも含まれないことを検査します。テスト用の画面は配信物に含めません。

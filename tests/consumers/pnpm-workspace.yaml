@@ -1,0 +1,8 @@
+packages: []
+autoInstallPeers: false
+strictPeerDependencies: false
+allowBuilds:
+  esbuild: true
+minimumReleaseAgeExclude:
+  - "@takazudo/zudo-sg@0.16.8"
+  - "@takazudo/zudo-icons@0.3.0"

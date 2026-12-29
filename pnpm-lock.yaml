@@ -228,8 +228,8 @@ importers:
         specifier: 0.3.0
         version: 0.3.0
       '@takazudo/zudo-sg':
-        specifier: 0.16.7
-        version: 0.16.7(@codemirror/autocomplete@6.20.4)(@codemirror/commands@6.11.2)(@codemirror/lang-markdown@6.5.3)(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.44.5)(@takazudo/zdtp@0.12.0(@takazudo/zfb@10.2.0))(@takazudo/zfb@10.2.0)(@takazudo/zudo-doc@19.3.1(@takazudo/zdtp@0.12.0(@takazudo/zfb@10.2.0))(@takazudo/zfb-md-wasm@10.2.0)(@takazudo/zfb-runtime@10.2.0(@takazudo/zfb@10.2.0))(@takazudo/zfb@10.2.0)(@types/node@22.20.8)(diff@9.0.0)(katex@0.19.2)(zod@4.6.7))
+        specifier: 0.16.8
+        version: 0.16.8(@codemirror/autocomplete@6.20.4)(@codemirror/commands@6.11.2)(@codemirror/lang-markdown@6.5.3)(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.44.5)(@takazudo/zdtp@0.12.0(@takazudo/zfb@10.2.0))(@takazudo/zfb@10.2.0)(@takazudo/zudo-doc@19.3.1(@takazudo/zdtp@0.12.0(@takazudo/zfb@10.2.0))(@takazudo/zfb-md-wasm@10.2.0)(@takazudo/zfb-runtime@10.2.0(@takazudo/zfb@10.2.0))(@takazudo/zfb@10.2.0)(@types/node@22.20.8)(diff@9.0.0)(katex@0.19.2)(zod@4.6.7))
       diff:
         specifier: ^9.0.0
         version: 9.0.0
@@ -875,8 +875,8 @@ packages:
   '@takazudo/zudo-icons@0.3.0':
     resolution: {integrity: sha512-RhmJhSuS/QfgtjaXYoGaRErNtUDY3jb2yIGPcJSxgVAXuGWBWMLUZYdkLjllvOs4H3K9ZPs70Wh4k6fCQSTmyg==}
 
-  '@takazudo/zudo-sg@0.16.7':
-    resolution: {integrity: sha512-MjVS+p2XuN7nkeK18g00fmxOuQvzUvOpzLf8UC4GYGBdNtbKLpEZ3NjLlogS4f9/sksmy8v6TnekRETbNs3QWg==}
+  '@takazudo/zudo-sg@0.16.8':
+    resolution: {integrity: sha512-7tn6kw7H9Pjmu2BUm4NSOPNWd2E8llIBs1Al2GTyKFdD99FlT2QIGh8rsM40lUf8TUlpJngfpIf/hI0u/wJTDg==}
     engines: {node: '>=26.15.0 <27'}
     hasBin: true
     peerDependencies:
@@ -2093,7 +2093,7 @@ snapshots:
 
   '@takazudo/zudo-icons@0.3.0': {}
 
-  '@takazudo/zudo-sg@0.16.7(@codemirror/autocomplete@6.20.4)(@codemirror/commands@6.11.2)(@codemirror/lang-markdown@6.5.3)(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.44.5)(@takazudo/zdtp@0.12.0(@takazudo/zfb@10.2.0))(@takazudo/zfb@10.2.0)(@takazudo/zudo-doc@19.3.1(@takazudo/zdtp@0.12.0(@takazudo/zfb@10.2.0))(@takazudo/zfb-md-wasm@10.2.0)(@takazudo/zfb-runtime@10.2.0(@takazudo/zfb@10.2.0))(@takazudo/zfb@10.2.0)(@types/node@22.20.8)(diff@9.0.0)(katex@0.19.2)(zod@4.6.7))':
+  '@takazudo/zudo-sg@0.16.8(@codemirror/autocomplete@6.20.4)(@codemirror/commands@6.11.2)(@codemirror/lang-markdown@6.5.3)(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.44.5)(@takazudo/zdtp@0.12.0(@takazudo/zfb@10.2.0))(@takazudo/zfb@10.2.0)(@takazudo/zudo-doc@19.3.1(@takazudo/zdtp@0.12.0(@takazudo/zfb@10.2.0))(@takazudo/zfb-md-wasm@10.2.0)(@takazudo/zfb-runtime@10.2.0(@takazudo/zfb@10.2.0))(@takazudo/zfb@10.2.0)(@types/node@22.20.8)(diff@9.0.0)(katex@0.19.2)(zod@4.6.7))':
     dependencies:
       '@codemirror/commands': 6.11.2
       '@codemirror/lang-markdown': 6.5.3

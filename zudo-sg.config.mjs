@@ -26,12 +26,14 @@ export default {
   categoryOrder: ["基本", "Navigation", "Actions", "Feedback", "Motion"],
   barrelIndex: null,
   previewStyles: "./src/styles/preview-entry.css",
+  collections: { module: "./src/styleguide/collections.ts" },
   catalog: {
     title: "コンポーネント",
     intro: "操作や表示密度を、実際の部品で確認できます。",
   },
   tokens: {
-    cssFiles: [base, base],
+    mode: /** @type {const} */ ("scoped"),
+    cssFiles: [base, "./src/styles/scopes.css"],
     manifestOut: "./src/styleguide/token-manifest.ts",
     spec: {
       palette: group("swatches", "基本色", /^--palette-/),

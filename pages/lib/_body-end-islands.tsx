@@ -16,6 +16,7 @@
 // host-owned `/`.
 
 import type { Description } from "@takazudo/zfb/zudo-react";
+import SiteMotion from "./_site-motion";
 import { Island } from "@takazudo/zfb";
 import EngineRoutePreviewTokenPanelBootstrap from "./_engine-route-preview-token-panel-bootstrap";
 import { previewTokenPanelCaptureScript } from "@takazudo/zudo-sg/token-tweak";
@@ -132,6 +133,9 @@ function keepChapterAnchor() {
 export function BodyEndIslands(): Description {
   return (
     <>
+      <Island when="load" persist="site-motion">
+        <SiteMotion />
+      </Island>
       <script rawHtml={`(${keepChapterAnchor.toString()})()`} />
       {/* Capture pre-hydration clicks; the bootstrap drains this once it loads. */}
       <script rawHtml={previewTokenPanelCaptureScript()} />

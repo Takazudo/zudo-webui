@@ -2,16 +2,26 @@ name: Host checks
 on:
   pull_request:
     branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      accepted_sha:
+        description: Reviewed full main commit for the manual rollout
+        required: true
+        type: string
+
 permissions:
   contents: read
+
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        gate: [unit, browser, links]
+    timeout-minutes: 20
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+      digest: ${{ steps.upload.outputs.artifact-digest }}
+      commit: ${{ steps.pack.outputs.commit }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -20,23 +30,101 @@ jobs:
         with:
           version: 2026.12.20
           cache: false
-      - run: |
+      - name: Install locked dependencies
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(node -v)" = v26.15.0
           test "$(pnpm -v)" = 12.29.0
           pnpm install --frozen-lockfile
-      - if: matrix.gate == 'unit'
+          pnpm --dir tests/consumers install --frozen-lockfile
+          pnpm --dir tools/deploy install --frozen-lockfile
+      - name: Generate and verify
         run: |
-          pnpm generate
+          pnpm gen-registry
+          pnpm gen-token-manifest
           sha256sum src/styleguide/{inputs.mjs,sg-registry.ts,token-manifest.ts} src/styles/components.css > "$RUNNER_TEMP/generated"
           pnpm check
           pnpm test
-          sha256sum -c "$RUNNER_TEMP/generated"
-      - if: matrix.gate != 'unit'
-        run: pnpm build
-      - if: matrix.gate == 'links'
-        run: pnpm check:links
-      - if: matrix.gate == 'browser'
+          pnpm build
+          pnpm check:links
+          node tools/deploy/cf-site.mjs deploy ./dist --dry-run --no-provision
+      - name: Test the built site
         run: |
           pnpm exec playwright install --with-deps chromium --only-shell
           pnpm test:e2e
-      - run: git diff --exit-code
+          pnpm exec playwright test -c tests/docs.playwright.ts
+          pnpm exec playwright test -c tests/examples.playwright.ts
+          sha256sum -c "$RUNNER_TEMP/generated"
+          git diff --exit-code
+      - id: pack
+        run: |
+          tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --mode='u+rwX,go+rX,go-w' -cf "$RUNNER_TEMP/site-$GITHUB_RUN_ATTEMPT.tar" dist
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          sha256sum "$RUNNER_TEMP/site-$GITHUB_RUN_ATTEMPT.tar"
+      - id: upload
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.repository == 'Takazudo/zudo-webui'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ runner.temp }}/site-${{ github.run_attempt }}.tar
+          archive: false
+          if-no-files-found: error
+      - name: Match uploaded artifact to verified bytes
+        if: steps.upload.outcome == 'success'
+        env:
+          DIGEST: ${{ steps.upload.outputs.artifact-digest }}
+        run: |
+          test "${#DIGEST}" = 64
+          echo "$DIGEST  $RUNNER_TEMP/site-$GITHUB_RUN_ATTEMPT.tar" | sha256sum -c -
+          echo "Verified $GITHUB_SHA with SHA-256 $DIGEST" >> "$GITHUB_STEP_SUMMARY"
+
+  production:
+    needs: verify
+    if: >-
+      github.repository == 'Takazudo/zudo-webui' &&
+      github.ref == 'refs/heads/main' && needs.verify.result == 'success' &&
+      needs.verify.outputs.commit == github.sha && needs.verify.outputs.artifact != '' &&
+      ((github.event_name == 'workflow_dispatch' && inputs.accepted_sha == github.sha &&
+        vars.WEBUI_PRODUCTION == 'manual') ||
+       (github.event_name == 'push' && vars.WEBUI_PRODUCTION == 'automatic'))
+    environment: production
+    concurrency:
+      group: zudo-webui-production
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4
+        with:
+          version: 2026.12.20
+          cache: false
+      - run: pnpm --dir tools/deploy install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.verify.outputs.artifact }}
+          path: ${{ runner.temp }}/verified
+          digest-mismatch: error
+          merge-multiple: true
+      - name: Verify the exact build after approval and serialization
+        env:
+          DIGEST: ${{ needs.verify.outputs.digest }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test ! -e dist
+          files=("$RUNNER_TEMP"/verified/site-*.tar)
+          test "${#files[@]}" = 1
+          test "${#DIGEST}" = 64
+          echo "$DIGEST  ${files[0]}" | sha256sum -c -
+          tar -xf "${files[0]}"
+          node tools/deploy/cf-site.mjs deploy ./dist --dry-run --no-provision
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+      - name: Deploy only the verified static assets
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          test -n "$CLOUDFLARE_ACCOUNT_ID" && test -n "$CLOUDFLARE_API_TOKEN" || exit 1
+          node tools/deploy/cf-site.mjs deploy ./dist --no-provision

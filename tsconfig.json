@@ -13,5 +13,6 @@
     "jsxImportSource": "@takazudo/zfb/zudo-react",
     "skipLibCheck": false
   },
+  "exclude": ["tests/consumers"],
   "include": ["pages", "src", "ui", "tests", "playwright.config.ts", "zfb.config.ts", "zudo-sg.config.mjs"]
 }
