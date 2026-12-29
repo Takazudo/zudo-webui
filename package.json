@@ -6,7 +6,7 @@
   "packageManager": "pnpm@12.29.0",
   "scripts": {
     "dev": "pnpm generate && zfb dev",
-    "build": "pnpm generate && zfb build && node scripts/preview.mjs && pnpm build:css",
+    "build": "pnpm generate && zfb build && node scripts/preview.mjs && pnpm build:css && node scripts/catalog.mjs",
     "check": "pnpm generate && tsc --noEmit",
     "test": "pnpm generate && vitest run",
     "gen-registry": "node scripts/styles.mjs && zudo-sg gen-registry",
@@ -27,7 +27,7 @@
     "@takazudo/zfb-md-wasm": "10.2.0",
     "@takazudo/zfb-runtime": "10.2.0",
     "@takazudo/zudo-doc": "19.3.1",
-    "@takazudo/zudo-sg": "0.16.7",
+    "@takazudo/zudo-sg": "0.16.8",
     "diff": "^9.0.0",
     "katex": "^0.19.1",
     "zod": "^4.3.6",
@@ -48,5 +48,10 @@
   },
   "engines": {
     "node": ">=26.15.0 <27"
+  },
+  "exports": {
+    ".": "./ui/index.ts",
+    "./style.css": "./dist/zudo-ui.css",
+    "./icons": "./ui/icons/index.tsx"
   }
 }

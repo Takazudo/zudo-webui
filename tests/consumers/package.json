@@ -1,0 +1,14 @@
+{
+  "name": "webui-consumers",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.29.0",
+  "dependencies": {
+    "@takazudo/zudo-sg": "0.16.8",
+    "@takazudo/zudo-icons": "0.3.0",
+    "esbuild": "0.28.2",
+    "preact": "11.3.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
+}

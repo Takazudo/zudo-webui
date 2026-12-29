@@ -2,10 +2,8 @@ import type { JSX } from "@takazudo/zfb/zudo-react/jsx-runtime";
 import { Island } from "@takazudo/zfb";
 import ColorSchemeProvider from "@takazudo/zudo-doc/theme/color-scheme-provider";
 import { ThemeToggle } from "@takazudo/zudo-doc/theme-toggle";
-import grid from "@takazudo/zudo-icons/styles/rounded/icons/grid";
-import palette from "@takazudo/zudo-icons/styles/rounded/icons/palette";
-import book from "@takazudo/zudo-icons/styles/rounded/icons/book-open";
-import { toSVG } from "@takazudo/zudo-icons/svg";
+import SiteNavigation from "./lib/_navigation";
+import { ClientRouter } from "@takazudo/zfb-runtime";
 import "./lib/_zudo-sg-islands";
 import { BodyEndIslands } from "./lib/_body-end-islands";
 import { DensitySample } from "../ui/density/density.stories";
@@ -25,6 +23,7 @@ export default function IndexPage(): JSX.Element {
             }
           />
         </noscript>
+        <ClientRouter fallback="swap" />
         <title>zudo-webui ｜ UI リファレンス</title>
         <ColorSchemeProvider
           cssText=""
@@ -51,20 +50,9 @@ export default function IndexPage(): JSX.Element {
           <div>
             <h1>UI リファレンス</h1>
             <p>配色と余白、文字の大きさを確かめられます。</p>
-            <nav aria-label="リファレンス">
-              <a href="/docs/getting-started/">
-                <span class="zui-symbol" rawHtml={toSVG(book)} />
-                使い方
-              </a>
-              <a href="/components/">
-                <span class="zui-symbol" rawHtml={toSVG(grid)} />
-                コンポーネント
-              </a>
-              <a href="/tokens/">
-                <span class="zui-symbol" rawHtml={toSVG(palette)} />
-                デザイントークン
-              </a>
-            </nav>
+            <Island when="load">
+              <SiteNavigation />
+            </Island>
           </div>
           <section aria-label="密度の比較">
             <div class="zui-demo">

@@ -36,8 +36,7 @@ html:root {
   min-height: 100dvh;
 }
 .zui-home header,
-.zui-brand,
-.zui-home nav a {
+.zui-brand {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -61,20 +60,6 @@ html:root {
 .zui-home h1 {
   font: 400 clamp(1.65rem, 3.25vw, 2.25rem)/1.45 var(--font-zui-display);
   margin-block-end: 0.5em;
-}
-.zui-home nav {
-  margin-block: 1.5rem;
-}
-.zui-home nav a {
-  color: var(--color-zui-link);
-  min-height: max(var(--size-zui-ui-control), var(--size-zui-ui-touch));
-
-  text-underline-offset: 0.25em;
-}
-.zui-symbol svg {
-  display: block;
-  width: 1.2em;
-  height: 1.2em;
 }
 :root:not(:has([data-sg-engine-route])) article.zd-content {
   font: 400 var(--text-zui-prose-body)/var(--leading-zui-prose-body)
@@ -144,22 +129,34 @@ html:root {
   gap: 0.75rem;
   min-width: 0;
 }
-.zui-home nav {
+.zui-index {
+  margin-block: 1.5rem;
+  background: var(--color-zui-panel);
+  padding-block: var(--spacing-zui-ui-group);
+}
+.zui-index label:not([hidden]) {
   display: grid;
-  gap: 0;
+  margin: 0 var(--spacing-zui-ui-inset) var(--spacing-zui-ui-group);
+  gap: var(--spacing-zui-ui-item);
 }
-.zui-home nav a {
-  padding-block: 0.875rem;
-  gap: 0.75em;
-  font-size: 1rem;
-  border-block-start: 1px solid var(--color-zui-border);
-  text-decoration: none;
+.zui-index input {
+  min-width: 0;
+  padding-inline: 0.5em;
+  background: var(--color-zui-bg);
+  color: inherit;
+  min-block-size: max(var(--size-zui-ui-control), var(--size-zui-ui-touch));
+  border: 1px solid var(--color-zui-field-border);
+  border-radius: 0;
 }
-.zui-home nav a:last-child {
-  border-block-end: 1px solid var(--color-zui-border);
-}
-.zui-home nav a:hover {
-  text-decoration: underline;
+.zui-route-status {
+  position: fixed;
+  inset-block-end: 1rem;
+  inset-inline-end: 1rem;
+  background: var(--color-zui-panel);
+  color: var(--color-zui-fg);
+  padding: 0.75rem;
+  z-index: 100;
+  pointer-events: none;
 }
 .zui-home main {
   display: grid;
@@ -282,4 +279,9 @@ html:root {
     min-block-size: var(--size-zui-ui-touch);
     min-inline-size: var(--size-zui-ui-touch);
   }
+}
+
+/* SG's preferred width must still fit inside a zoomed catalog column. */
+:root .sg-search-field {
+  min-inline-size: min(100%, 14rem);
 }

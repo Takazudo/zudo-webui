@@ -9,6 +9,7 @@ export default defineConfig({
     {
       ...zudoDoc({
         siteName: "zudo-webui",
+        siteUrl: "https://zudo-webui.zudolab.dev",
         defaultLocale: "ja",
         themePack: "classic",
         themePacks: ["classic"],
@@ -20,6 +21,7 @@ export default defineConfig({
             categoryMatch: "components",
           },
           { label: "デザイントークン", path: "/tokens/" },
+          { label: "作例", path: "/examples/" },
         ],
         headerRightItems: [
           { type: "component", component: "theme-toggle" },

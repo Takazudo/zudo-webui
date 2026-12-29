@@ -19,6 +19,7 @@ const uiDesignTokensManifest: UiDesignTokensManifest = {
   fontTokens: tokens.UI_FONT_TOKENS,
   sizeTokens: tokens.UI_SIZE_TOKENS,
   groups: tokenGroups.UI_TOKEN_GROUPS,
+  variants: tokens.UI_TOKEN_VARIANTS,
 };
 
 export const tabs = buildUiTokenTabs(uiDesignTokensManifest);
