@@ -81,6 +81,12 @@ export const styles = `
   border-bottom: var(--line);
   gap: var(--spacing-zui-ui-group);
 }
+/* A wrapped toolbar must reserve its actual height, including touch targets. */
+.ex-bar,
+.ex-foot,
+.ex-tabs {
+  flex-shrink: 0;
+}
 .ex-bar > .ex-actions,
 .ex-bar > .ex-tabs {
   margin-inline-start: auto;
@@ -455,13 +461,25 @@ export const styles = `
   }
 }
 @media (max-width: 55em) {
-  .ex-frames:has(.ex-frame + .ex-frame:not([hidden])) {
+  /* At browser zoom the chrome alone can exceed the viewport. Give each
+     panel a useful scrollport and let the document grow around it. */
+  .ex-main {
+    height: auto;
+    min-height: 100dvh;
+  }
+  .ex-frames {
     flex-direction: column;
-    flex: none;
+  }
+  .ex-frames,
+  .ex .ex-frame {
+    flex: 1 0 auto;
+  }
+  .ex-layout {
+    flex: 1 0 24rem;
+    min-height: 24rem;
   }
   .ex-frames:has(.ex-frame + .ex-frame:not([hidden])) .ex-frame {
-    flex: none;
-    height: max(35rem, 85dvh);
+    min-height: max(35rem, 85dvh);
   }
 }
 `;

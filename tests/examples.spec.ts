@@ -301,3 +301,109 @@ test("system theme, persisted choice and local comparison", async ({
     "rgb(38, 37, 36)",
   );
 });
+
+// Chromium exposes 195 × 422 CSS pixels at 200% on a 390 × 844 screen.
+// Exercise the same reflow in the headless shell without changing its profile.
+test.describe("zoomed touch layout", () => {
+  test.use({ viewport: { width: 195, height: 422 }, hasTouch: true });
+  for (const app of ["doc", "team", "pattern", "plan"]) {
+    test(
+      app + " keeps work usable and primary action exposed",
+      async ({ page }) => {
+        await open(page, app);
+        const frame = page.locator(".ex-frame").first();
+        const primary = frame.locator('header [data-tone="primary"]');
+        const work = frame.locator('[data-region="work"]');
+        for (const root of [16, 20, 24]) {
+          await page
+            .locator("html")
+            .evaluate((el, n) => (el.style.fontSize = n + "px"), root);
+          for (const value of ["compact", "standard"]) {
+            await density(page).selectOption(value);
+            expect((await work.boundingBox())!.height).toBeGreaterThanOrEqual(
+              12 * root,
+            );
+            await primary.evaluate((el) =>
+              el.scrollIntoView({ block: "center" }),
+            );
+            expect(
+              await primary.evaluate((el) => {
+                const r = el.getBoundingClientRect();
+                return el.contains(
+                  document.elementFromPoint(
+                    r.x + r.width / 2,
+                    r.y + r.height / 2,
+                  ),
+                );
+              }),
+            ).toBe(true);
+            await primary.tap();
+            if (app === "plan") {
+              await expect(page.getByRole("dialog")).toBeVisible();
+              await button(page, "閉じる").tap();
+            } else if (app === "team") {
+              await expect(primary).toHaveAttribute(
+                "aria-pressed",
+                String(value === "compact"),
+              );
+            } else if (app === "doc") {
+              await expect(
+                frame.getByText("このページを保存しました。"),
+              ).toBeVisible();
+            }
+            await expect(work).toBeVisible();
+          }
+        }
+      },
+    );
+  }
+});
+
+test.describe("shared comparison search", () => {
+  test.use({ hasTouch: true });
+  for (const [app, term, branch] of [
+    ["doc", "ADSR", "音作りの基本"],
+    ["plan", "モジュール", "製品一覧"],
+  ]) {
+    test(
+      app + " synchronizes temporary folds in either direction",
+      async ({ page }) => {
+        await open(page, app);
+        await button(page, "明暗を並べる").tap();
+        await button(page, "ページ").tap();
+        const panes = page.locator(".ex-frame");
+        const toggles = panes.getByRole("button", {
+          name: new RegExp(branch + "」を"),
+        });
+        const searches = panes.getByRole("searchbox");
+        const leaves = panes
+          .locator(".zui-tree-text:visible")
+          .filter({ hasText: term });
+        async function expanded(open: boolean) {
+          for (const toggle of [toggles.first(), toggles.last()])
+            await expect(toggle).toHaveAttribute("aria-expanded", String(open));
+          await expect(leaves).toHaveCount(open ? 2 : 0);
+        }
+        await toggles.last().tap();
+        await expanded(false);
+        await searches.first().fill(term);
+        await expect(searches.last()).toHaveValue(term);
+        await expanded(true);
+        await toggles.first().press("Enter");
+        await expanded(false);
+        await expect(toggles.first()).toBeFocused();
+        await toggles.last().tap();
+        await expanded(true);
+        await toggles.last().press("Space");
+        await expanded(false);
+        await searches.last().fill(branch);
+        await expanded(true);
+        await searches.first().clear();
+        await expanded(false);
+        await expect(searches.last()).toHaveValue("");
+        await toggles.first().press("Enter");
+        await expanded(true);
+      },
+    );
+  }
+});

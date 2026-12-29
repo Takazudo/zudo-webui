@@ -1,4 +1,10 @@
-import { signal, computed, type Child } from "@takazudo/zfb/zudo-react";
+import {
+  For,
+  getScope,
+  signal,
+  computed,
+  type Child,
+} from "@takazudo/zfb/zudo-react";
 import { Tree, treeAncestors, type TreeNode } from "../../ui/tree";
 import { Button } from "../../ui/button";
 
@@ -9,13 +15,37 @@ export interface Slots {
   right?: { label: string; content: Child };
   dialog?: Child;
 }
+// Tree snapshots its nodes on mount and owns any folds made with its query
+// prop. Project the results here so both panes use the controlled expansion API.
+// A branch match keeps its subtree. A leaf match keeps its ancestors.
+function filterPages(
+  nodes: readonly TreeNode[],
+  term: string,
+): readonly TreeNode[] {
+  if (!term) return nodes;
+  return nodes.flatMap((node) => {
+    if (node.label.toLowerCase().includes(term)) return [node];
+    const children = filterPages(node.children ?? [], term);
+    return children.length ? [{ ...node, children }] : [];
+  });
+}
+
 export function selection(initial: string, opened: string[]) {
   const current = signal(initial);
   const expanded = signal(new Set(opened));
   const query = signal("");
+  const term = computed(() => query.value.trim().toLowerCase());
+  const searches = computed(() => [term.value]);
+  const filteredExpansion = signal(new Set(opened));
+  getScope().effect(() => {
+    void query.value;
+    filteredExpansion.value = new Set(opened);
+  });
+  const expansion = () => (term.value ? filteredExpansion : expanded);
   function select(id: string, nodes: TreeNode[]) {
     current.value = id;
-    expanded.value = new Set([...expanded.value, ...treeAncestors(nodes, id)]);
+    const active = expansion();
+    active.value = new Set([...active.value, ...treeAncestors(nodes, id)]);
   }
   function list(id: string, nodes: TreeNode[]) {
     return (
@@ -24,19 +54,22 @@ export function selection(initial: string, opened: string[]) {
           ページを検索
           <input type="search" modelValue={query} />
         </label>
-        <Tree
-          id={id}
-          label="ページツリー"
-          nodes={nodes}
-          currentId={current}
-          expandedIds={expanded}
-          query={query}
-          onExpandedChange={(next) => (expanded.value = next)}
-          onActivate={(node, event) => {
-            event.preventDefault();
-            select(node.id, nodes);
-          }}
-        />
+        <For each={searches} by={(key) => key}>
+          {(key) => (
+            <Tree
+              id={id}
+              label="ページツリー"
+              nodes={filterPages(nodes, key.value)}
+              currentId={current}
+              expandedIds={key.value ? filteredExpansion : expanded}
+              onExpandedChange={(next) => (expansion().value = next)}
+              onActivate={(node, event) => {
+                event.preventDefault();
+                select(node.id, nodes);
+              }}
+            />
+          )}
+        </For>
       </>
     );
   }
