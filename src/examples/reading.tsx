@@ -359,9 +359,9 @@ export function journal(revealArticle: () => void) {
                           )}
                           rows={3}
                           modelValue={entries[i.value].draft}
-                          on:input={() => {
+                          on:input={(event) => {
                             current().feedback.value = "";
-                            if (current().draft.value.trim())
+                            if (event.currentTarget.value.trim())
                               current().invalid.value = false;
                           }}
                         />
@@ -370,7 +370,12 @@ export function journal(revealArticle: () => void) {
                   </label>
                   <Show when={computed(() => current().invalid.value)}>
                     {() => (
-                      <Notice id={id + "error"} tone="error" urgent>
+                      <Notice
+                        id={id + "error"}
+                        tone="error"
+                        urgent
+                        data-zui-notice-kind="input-error"
+                      >
                         コメントを入力してください。
                       </Notice>
                     )}

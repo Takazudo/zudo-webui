@@ -106,6 +106,9 @@ test("Doc keeps drafts by page through failure and retry", async ({ page }) => {
   await editor.fill("# 新しい見出し\n\n試作中 <script>");
   await button(page, "失敗を試す").click();
   await expect(page.getByRole("alert")).toContainText("保存に失敗");
+  await expect(page.getByRole("alert")).not.toHaveAttribute(
+    "data-zui-notice-kind",
+  );
   const group = page.getByRole("link", { name: "音作りの基本", exact: true });
   const toggle = page.getByRole("button", { name: /「音作りの基本」を/ });
   await toggle.press("Space");
@@ -207,7 +210,11 @@ test("Team comments, validation, bookmarks and empty filter", async ({
     page.getByText("該当する記事がありません。").first(),
   ).toBeVisible();
   await search.clear();
-  await button(page, "追加").click();
+  await button(page, "追加").press("Enter");
+  await expect(page.getByRole("alert")).toHaveAttribute(
+    "data-zui-notice-kind",
+    "input-error",
+  );
   await expect(page.getByLabel("コメントを書く").first()).toBeFocused();
   await expect(
     page.getByLabel("コメントを書く").first(),
@@ -215,7 +222,10 @@ test("Team comments, validation, bookmarks and empty filter", async ({
   await expect(
     page.getByText("コメントを入力してください。").first(),
   ).toBeVisible();
-  await page.getByLabel("コメントを書く").first().fill("録音を聞きました");
+  const reply = page.getByLabel("コメントを書く").first();
+  await reply.fill("録音を聞きました");
+  await expect(reply).not.toHaveAttribute("aria-describedby");
+  await expect(page.getByRole("alert")).toHaveCount(0);
   await button(page, "追加").click();
   await button(page, "記事を保存").click();
   await density(page).selectOption("standard");
@@ -241,7 +251,16 @@ test("Pattern rejects empty seed, exports identical artwork in both themes", asy
   await expect(button(page, "SVG 書き出し")).toBeDisabled();
   await expect(seed).toHaveAttribute("aria-invalid", "true");
   await expect(page.getByText(/整数を入力/).first()).toBeVisible();
+  await seed.pressSequentially("abc");
+  await expect(seed).toBeFocused();
+  await expect(seed).toHaveAccessibleDescription(/整数を入力/);
+  await expect(page.locator(".zui-notice:visible")).toHaveAttribute(
+    "data-zui-notice-kind",
+    "input-error",
+  );
   await seed.fill("398");
+  await expect(seed).not.toHaveAttribute("aria-describedby");
+  await expect(page.locator(".zui-notice:visible")).toHaveCount(0);
   await button(page, "市松").click();
   await button(page, "藍染").click();
   async function download(last = false) {
