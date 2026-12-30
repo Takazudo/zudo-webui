@@ -52,6 +52,8 @@ jobs:
           node tools/deploy/cf-site.mjs deploy ./dist --dry-run --no-provision
       - name: Release contracts
         run: |
+          pnpm exec tsc -p tests/release/tsconfig.json
+          node tools/release/runtime.mjs
           node --test tests/release/*.test.mjs
           node tools/release/ci.mjs
       - name: Test the built site
