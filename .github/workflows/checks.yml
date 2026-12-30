@@ -1,9 +1,9 @@
 name: Host checks
 on:
   pull_request:
-    branches: [main]
+    branches: [main, develop]
   push:
-    branches: [main]
+    branches: [main, develop]
   workflow_dispatch:
     inputs:
       accepted_sha:
@@ -25,6 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4
         with:
@@ -48,6 +49,10 @@ jobs:
           pnpm build
           pnpm check:links
           node tools/deploy/cf-site.mjs deploy ./dist --dry-run --no-provision
+      - name: Release contracts
+        run: |
+          node --test tests/release/*.test.mjs
+          node tools/release/ci.mjs
       - name: Test the built site
         run: |
           pnpm exec playwright install --with-deps chromium --only-shell
