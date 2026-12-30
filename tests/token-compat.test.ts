@@ -69,6 +69,40 @@ const colors = (selector: string) => [
 ];
 
 for (const mode of ["light", "dark"] as const) {
+  test(mode + " input errors opt in independently of form layout", () => {
+    mount(mode);
+    const validation = ["#112233", "#e1e2e3"];
+    const failure = ["#aabbcc", "#121314"];
+    for (const [role, [fg, bg]] of Object.entries({
+      error: validation,
+      danger: failure,
+    })) {
+      root.setProperty(`--color-zui-${role}-${mode}`, fg);
+      root.setProperty(`--color-zui-${role}-bg-${mode}`, bg);
+    }
+    rendered.host.insertAdjacentHTML(
+      "beforeend",
+      `<section>
+        <label>コメント<textarea aria-invalid="true" aria-describedby="comment-error"></textarea></label>
+        <button>追加</button>
+        <div id="comment-error" class="zui-notice" data-tone="error" data-zui-notice-kind="input-error">コメントを入力してください</div>
+        <label>シード<input value="abc" aria-invalid="true" aria-describedby="seed-error"></label>
+        <div id="seed-error" class="zui-notice" data-tone="error" data-zui-notice-kind="input-error">整数を入力してください</div>
+        <div id="request-error" class="zui-notice" data-tone="error">通信に失敗しました</div>
+      </section>`,
+    );
+    expect.soft(colors("#comment-error")).toEqual(validation);
+    expect.soft(colors("#seed-error")).toEqual(validation);
+    expect(colors("#request-error")).toEqual(failure);
+
+    // Reusing a notice for a request failure must not retain the field colors.
+    rendered.host
+      .querySelector("#comment-error")!
+      .removeAttribute("data-zui-notice-kind");
+    expect(colors("#comment-error")).toEqual(failure);
+    expect(colors("#seed-error")).toEqual(validation);
+  });
+
   test(
     mode + " semantic edits distinguish all notice tones and field validation",
     async () => {
