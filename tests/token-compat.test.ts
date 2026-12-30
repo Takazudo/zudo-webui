@@ -1,24 +1,28 @@
 import { readFileSync } from "node:fs";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, expect, expectTypeOf, test, vi } from "vitest";
 import { h, Show, signal, type Child } from "@takazudo/zfb/zudo-react";
 import {
   renderClient,
   type ClientTest,
 } from "@takazudo/zfb/zudo-react/testing";
-import { Notice } from "../ui/notice";
+import { Notice, type NoticeProps } from "../ui/notice";
 import { States, Retry } from "../ui/notice/notice.stories";
 import { deserialize, SCHEMA_V3 } from "@takazudo/zdtp";
 import { createPreviewTokenPanelConfig } from "@takazudo/zudo-sg/token-tweak";
 import { tabs } from "../src/config/preview-token-panel-tabs";
 import { UI_TOKEN_VARIANTS as variants } from "../src/styleguide/token-manifest";
 
-const css = [
-  "src/styles/ui-tokens.css",
-  "src/styles/scopes.css",
-  "ui/notice/notice.css",
-]
-  .map((path) => readFileSync(path, "utf8"))
-  .join("\n");
+// After pnpm build:css, set ZUI_TEST_DIST_CSS=1 to exercise the shipped sheet.
+const css =
+  process.env.ZUI_TEST_DIST_CSS === "1"
+    ? readFileSync("dist/zudo-ui.css", "utf8")
+    : [
+        "src/styles/ui-tokens.css",
+        "src/styles/scopes.css",
+        "ui/notice/notice.css",
+      ]
+        .map((path) => readFileSync(path, "utf8"))
+        .join("\n");
 const config = createPreviewTokenPanelConfig({ tabs, variants });
 const style = document.createElement("style");
 const root = document.documentElement.style;
@@ -82,7 +86,45 @@ function setErrorColors(mode: "light" | "dark") {
   }
 }
 
+test("only the error tone accepts the input-error prop", () => {
+  expectTypeOf<{
+    tone: NoticeProps["tone"];
+    children: string;
+  }>().toMatchTypeOf<NoticeProps>();
+  type Marked = { children: string; "data-zui-notice-kind": "input-error" };
+  expectTypeOf<Marked & { tone: "error" }>().toMatchTypeOf<NoticeProps>();
+  expectTypeOf<Marked & { tone: "success" }>().not.toMatchTypeOf<NoticeProps>();
+  expectTypeOf<Marked>().not.toMatchTypeOf<NoticeProps>();
+});
+
 for (const mode of ["light", "dark"] as const) {
+  test.each([
+    undefined,
+    "default",
+    "busy",
+    "info",
+    "success",
+    "warning",
+  ] as const)(mode + " Notice ignores input-error for tone %s", (tone) => {
+    const marker = "data-zui-notice-kind";
+    const role = tones[tone ?? "default"];
+    // Untyped callers can supply conflicting props.
+    mount(
+      mode,
+      h(Notice, { id: "result", tone, [marker]: "input-error" }, "通知"),
+    );
+    setErrorColors(mode);
+    root.setProperty(`--color-zui-${role}-${mode}`, "#123456");
+    root.setProperty(`--color-zui-${role}-bg-${mode}`, "#defabc");
+    const notice = rendered.host.querySelector("#result.zui-notice")!;
+    expect(notice.getAttribute("data-tone")).toBe(tone ?? "default");
+    expect.soft(notice.hasAttribute(marker)).toBe(false);
+    expect.soft(colors("#result")).toEqual(["#123456", "#defabc"]);
+    // Hand-authored HTML must retain the same tone even with a stale marker.
+    notice.setAttribute(marker, "input-error");
+    expect(colors("#result")).toEqual(["#123456", "#defabc"]);
+  });
+
   test(
     mode +
       " Notice forwards only the input-error marker and clears it on rerender",
