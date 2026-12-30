@@ -55,6 +55,13 @@ export default {
           ),
       ),
       color: [
+        group(
+          "legacy",
+          "旧パレット名の参照先",
+          /^--palette-zui-.*-(light|dark)$/,
+          undefined,
+          roles,
+        ),
         group("semantic", "用途別の色（明・暗）", /^--color-.*-(light|dark)$/),
         group(
           "roles",

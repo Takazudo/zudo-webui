@@ -67,9 +67,15 @@ test("color slots resolve independently to the exact live palette reference", ()
     const step = palette.tiers
       .find((t) => t.id === group)!
       .items.find((i) => i.id === id)!;
-    expect(variants.find((v) => v.cssVar === item.cssVar)!.value).toBe(
-      "var(" + step.cssVar + ")",
-    );
+    const source = variants.find((v) => v.cssVar === item.cssVar)!;
+    const alias = variants.find(
+      (v) => source.value === "var(" + v.cssVar + ")",
+    )!;
+    expect(alias).toMatchObject({
+      group: "legacy",
+      readonly: true,
+      value: "var(" + step.cssVar + ")",
+    });
     const role = item.cssVar.replace(/-(light|dark)$/, "");
     expect(
       variants.find((v) => v.cssVar === role)!.value.replace(/\s/g, ""),

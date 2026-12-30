@@ -1,53 +1,3 @@
-/* Legacy swatch names → stable palette steps. Keep out of the editor. */
-:root {
-  --palette-zui-on-fill-light: var(--palette-zui-neutral-0);
-  --palette-zui-paper-light: var(--palette-zui-neutral-1);
-  --palette-zui-panel-light: var(--palette-zui-neutral-2);
-  --palette-zui-grey-tint-light: var(--palette-zui-neutral-3);
-  --palette-zui-grey-press-light: var(--palette-zui-neutral-4);
-  --palette-zui-line-light: var(--palette-zui-neutral-5);
-  --palette-zui-ink-dark: var(--palette-zui-neutral-6);
-  --palette-zui-grey-dark: var(--palette-zui-neutral-7);
-  --palette-zui-edge-dark: var(--palette-zui-neutral-8);
-  --palette-zui-edge-light: var(--palette-zui-neutral-9);
-  --palette-zui-grey-light: var(--palette-zui-neutral-10);
-  --palette-zui-ink-light: var(--palette-zui-neutral-11);
-  --palette-zui-line-dark: var(--palette-zui-neutral-12);
-  --palette-zui-grey-press-dark: var(--palette-zui-neutral-13);
-  --palette-zui-grey-tint-dark: var(--palette-zui-neutral-14);
-  --palette-zui-paper-dark: var(--palette-zui-neutral-15);
-  --palette-zui-panel-dark: var(--palette-zui-neutral-16);
-  --palette-zui-on-fill-dark: var(--palette-zui-neutral-17);
-  --palette-zui-orange-wash-light: var(--palette-zui-brand-0);
-  --palette-zui-orange-ink-dark: var(--palette-zui-brand-1);
-  --palette-zui-orange-over-dark: var(--palette-zui-brand-2);
-  --palette-zui-orange-dark: var(--palette-zui-brand-3);
-  --palette-zui-orange-light: var(--palette-zui-brand-4);
-  --palette-zui-orange-ink-light: var(--palette-zui-brand-5);
-  --palette-zui-orange-over-light: var(--palette-zui-brand-6);
-  --palette-zui-orange-wash-dark: var(--palette-zui-brand-7);
-  --palette-zui-blue-tint-light: var(--palette-zui-blue-0);
-  --palette-zui-blue-dark: var(--palette-zui-blue-1);
-  --palette-zui-blue-light: var(--palette-zui-blue-2);
-  --palette-zui-blue-tint-dark: var(--palette-zui-blue-3);
-  --palette-zui-green-tint-light: var(--palette-zui-green-0);
-  --palette-zui-green-dark: var(--palette-zui-green-1);
-  --palette-zui-green-light: var(--palette-zui-green-2);
-  --palette-zui-green-tint-dark: var(--palette-zui-green-3);
-  --palette-zui-gold-tint-light: var(--palette-zui-gold-0);
-  --palette-zui-gold-dark: var(--palette-zui-gold-1);
-  --palette-zui-gold-light: var(--palette-zui-gold-2);
-  --palette-zui-gold-tint-dark: var(--palette-zui-gold-3);
-  --palette-zui-on-red-light: var(--palette-zui-red-0);
-  --palette-zui-red-tint-light: var(--palette-zui-red-1);
-  --palette-zui-red-over-dark: var(--palette-zui-red-2);
-  --palette-zui-red-dark: var(--palette-zui-red-3);
-  --palette-zui-red-light: var(--palette-zui-red-4);
-  --palette-zui-red-over-light: var(--palette-zui-red-5);
-  --palette-zui-red-tint-dark: var(--palette-zui-red-6);
-  --palette-zui-on-red-dark: var(--palette-zui-red-7);
-}
-
 :root:not([data-theme]) {
   color-scheme: light dark;
 }
@@ -143,15 +93,18 @@
   max-inline-size: 100%;
 }
 .zui-action {
-  --_action-height: max(var(--size-zui-ui-control), var(--size-zui-ui-touch));
-  --_action-fill: var(--color-zui-primary);
-  background: var(--_action-fill);
+  --zui-action-height: max(
+    var(--size-zui-ui-control),
+    var(--size-zui-ui-touch)
+  );
+  --zui-action-fill: var(--color-zui-primary);
+  background: var(--zui-action-fill);
   color: var(--color-zui-on-primary);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--spacing-zui-ui-item);
-  min-block-size: var(--_action-height);
+  min-block-size: var(--zui-action-height);
   min-inline-size: var(--size-zui-ui-touch);
   padding-inline: 0.75em;
   text-decoration: none;

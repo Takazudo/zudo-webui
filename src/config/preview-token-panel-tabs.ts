@@ -33,6 +33,22 @@ const ramps = new Map(
   ),
 );
 
+// Legacy names are read-only references, never extra palette steps.
+// Resolve them only for the editor, leaving the public CSS cascade intact.
+function referencedName(value: string) {
+  const name = /^var\((--[\w-]+)\)$/.exec(value)?.[1];
+  if (!name) throw Error("Expected a palette reference: " + value);
+  return name;
+}
+for (const alias of tokens.UI_COLOR_TOKENS.filter(
+  (row) => row.group === "legacy",
+)) {
+  const step = ramps.get(referencedName(alias.default));
+  if (!step || !alias.readonly)
+    throw Error("Invalid swatch alias " + alias.cssVar);
+  ramps.set(alias.cssVar, step);
+}
+
 // One semantic tier with two independent slots per role. CSS light-dark()
 // chooses the slot locally, including inside nested theme boundaries.
 const color = tab("color");
@@ -48,8 +64,7 @@ const tier: TierConfig = {
     tier: id,
   })),
   items: semantic.items.map((item) => {
-    const name = /^var\((--[\w-]+)\)$/.exec(item.default)?.[1];
-    const ref = name && ramps.get(name);
+    const ref = ramps.get(referencedName(item.default));
     if (!ref) throw Error("Unknown palette reference for " + item.cssVar);
     semanticDefaults[item.id] = { ref };
     return {
