@@ -7,9 +7,12 @@ import {
   git,
   hash,
   history,
+  object,
   paths,
   readFile,
   repo,
+  repositoryId,
+  requiredEnv,
   same,
 } from "./contract.mjs";
 import {
@@ -32,20 +35,55 @@ import {
   Pending,
   submit,
   install,
-  pinnedNpm,
 } from "./registry.mjs";
+import { pinnedNpm } from "./runtime.mjs";
 
+/** @typedef {Record<string, unknown>} Fields */
+/** @typedef {Fields & {slug:string,version:string,sha256:string,integrity:string,size:number}} Release */
+/**
+ * @typedef {object} Context
+ * @property {string} sha
+ * @property {string} tree
+ * @property {number} op
+ * @property {Fields} event
+ * @property {Release} row
+ * @property {Fields[]} prior
+ * @property {ReturnType<typeof draftBody>} draft
+ */
+
+/** @param {unknown} value */
+function records(value) {
+  assert(Array.isArray(value), "expected JSON array");
+  return value.map(object);
+}
 const env = process.env;
+/** @param {unknown} data */
 const digest = (data) => hash(JSON.stringify(data));
+/**
+ * @param {string} key
+ * @param {number | string} value
+ */
 function output(key, value) {
   assert.match(String(value), /^[a-f0-9]+$/);
-  appendFileSync(env.GITHUB_OUTPUT, key + "=" + value + "\n");
+  appendFileSync(requiredEnv("GITHUB_OUTPUT"), key + "=" + value + "\n");
 }
+/** @param {unknown} value */
 function id(value) {
-  assert(Number.isSafeInteger(+value) && +value > 0);
-  return +value;
+  assert(
+    (typeof value === "string" && /^[1-9][0-9]*$/.test(value)) ||
+      typeof value === "number",
+    "positive ID",
+  );
+  const n = Number(value);
+  assert(Number.isSafeInteger(n) && n > 0, "positive ID");
+  return n;
 }
-async function api(path, body, patch = false) {
+/**
+ * @param {string} path
+ * @param {Fields} [body]
+ * @returns {Promise<unknown>}
+ */
+async function request(path, body, patch = false) {
   const response = await fetch(
     "https://api.github.com/repos/" + repo + "/" + path,
     {
@@ -53,7 +91,7 @@ async function api(path, body, patch = false) {
       redirect: "error",
       signal: AbortSignal.timeout(25000),
       headers: {
-        Authorization: "Bearer " + env.GH_TOKEN,
+        Authorization: "Bearer " + requiredEnv("GH_TOKEN"),
         "Content-Type": "application/json",
       },
       body: body && JSON.stringify(body),
@@ -66,29 +104,54 @@ async function api(path, body, patch = false) {
   );
   return response.json();
 }
+/**
+ * @param {string} path
+ * @param {Fields} [body]
+ */
+async function api(path, body, patch = false) {
+  return object(await request(path, body, patch));
+}
+/** @param {string} path */
+async function list(path) {
+  return records(await request(path));
+}
+/** @param {Context} ctx */
 async function inspect(ctx) {
   const { row, sha, event, op } = ctx;
-  const policy = JSON.parse(readFile("tools/release/policy.json"));
+  const policy = object(JSON.parse(readFile("tools/release/policy.json")));
   const rule = await api("rulesets/" + id(policy.id));
-  protection(await api("branches/main"), sha, rule, policy);
+  protection(
+    await api("branches/main"),
+    sha,
+    { ...rule, rules: records(rule.rules) },
+    policy,
+  );
   const commit = await api("commits/" + sha);
-  const prs = await api("commits/" + sha + "/pulls?per_page=100");
+  const prs = await list("commits/" + sha + "/pulls?per_page=100");
   const matching = prs.filter(
-    (p) => p.merge_commit_sha === sha && p.base.ref === "main" && p.merged_at,
+    (p) =>
+      p.merge_commit_sha === sha &&
+      object(p.base).ref === "main" &&
+      p.merged_at,
   );
   assert.equal(matching.length, 1, "merged PR");
   const pr = await api("pulls/" + id(matching[0].number));
-  merger(env, event, commit, pr, row);
-  const files = await api("pulls/" + id(pr.number) + "/files");
+  const mergedFiles = records(commit.files);
+  merger(env, event, { ...commit, files: mergedFiles }, pr, row);
+  const files = await list("pulls/" + id(pr.number) + "/files");
   assert.deepEqual(
     files.map((f) => [f.filename, f.status]).sort(),
-    commit.files.map((f) => [f.filename, f.status]).sort(),
+    mergedFiles.map((f) => [f.filename, f.status]).sort(),
   );
   const run = await api("actions/runs/" + op);
   runIdentity(run, sha, ctx.tree, true);
   assert.equal(run.id, op);
-  return { run, pr: pr.number, policy: digest(policy) };
+  return { run, pr: id(pr.number), policy: digest(policy) };
 }
+/**
+ * @param {string} sha
+ * @param {number} workflow
+ */
 async function runs(sha, workflow) {
   const list = await api(
     "actions/workflows/" +
@@ -96,8 +159,17 @@ async function runs(sha, workflow) {
       "/runs?event=push&branch=main&head_sha=" +
       sha,
   );
-  return uniqueRun(list);
+  const run = uniqueRun({
+    ...list,
+    workflow_runs: records(list.workflow_runs),
+  });
+  return run === undefined ? undefined : object(run);
 }
+/**
+ * @param {Context} ctx
+ * @param {Awaited<ReturnType<typeof inspect>>} info
+ * @param {boolean} wait
+ */
 async function readEvidence(ctx, info, wait) {
   const publisher = await runs(ctx.sha, id(info.run.workflow_id));
   assert.equal(publisher?.id, ctx.op, "concurrent publication");
@@ -111,39 +183,56 @@ async function readEvidence(ctx, info, wait) {
       if (run.status === "completed") {
         const path = "actions/runs/" + id(run.id);
         const jobs = await api(path + "/attempts/1/jobs?per_page=100");
-        assert.equal(jobs.total_count, jobs.jobs.length);
+        const allJobs = records(jobs.jobs);
+        assert.equal(jobs.total_count, allJobs.length);
+        const checks = allJobs
+          .filter((j) => j.name === "verify")
+          .map((j) => ({ ...j, steps: records(j.steps) }));
         const artifacts = await api(path + "/artifacts");
-        assert.equal(artifacts.total_count, artifacts.artifacts.length);
-        const site = artifacts.artifacts.filter((a) => a.name === "site-1.tar");
+        const allArtifacts = records(artifacts.artifacts);
+        assert.equal(artifacts.total_count, allArtifacts.length);
+        const site = allArtifacts.filter((a) => a.name === "site-1.tar");
         assert.equal(site.length, 1);
-        return evidence(info.run, run, jobs.jobs, site[0]);
+        return evidence(info.run, run, checks, site[0]);
       }
     } else assert(!first, "lost CI");
     if (wait) await delay(25000);
   }
   throw Error("independent CI incomplete");
 }
+/** @param {string} name */
 async function ref(name) {
-  const rows = await api("git/matching-refs/tags/" + name);
+  const rows = await list("git/matching-refs/tags/" + name);
   return rows.find((r) => r.ref === "refs/tags/" + name);
 }
+/** @param {Release} row */
 async function vacant(row) {
   const refs = await Promise.all(names(row).map(ref));
   for (let page = 1; page <= 100; page++) {
-    const batch = await api("releases?per_page=100&page=" + page);
+    const batch = await list("releases?per_page=100&page=" + page);
     noCollision(refs, batch, row);
     if (batch.length < 100) return;
   }
   throw Error("incomplete releases");
 }
+/**
+ * @param {string} name
+ * @param {string} oid
+ * @param {Context} ctx
+ * @param {string} binding
+ */
 async function tagCheck(name, oid, ctx, binding) {
   assert.match(oid, /^[0-9a-f]{40}$/);
-  same((await ref(name)).object, { type: "tag", sha: oid });
+  same(object((await ref(name))?.object), { type: "tag", sha: oid });
   const tag = await api("git/tags/" + oid);
   same(tag, { sha: oid, tag: name });
-  assert([binding, binding + "\n"].includes(tag.message));
-  same(tag.object, { type: "commit", sha: ctx.sha });
+  assert(tag.message === binding || tag.message === binding + "\n");
+  same(object(tag.object), { type: "commit", sha: ctx.sha });
 }
+/**
+ * @param {Context} ctx
+ * @param {string} binding
+ */
 async function claim(ctx, binding) {
   const oids = [];
   // POST only. The first successful marker creation permanently consumes this version.
@@ -154,11 +243,15 @@ async function claim(ctx, binding) {
       object: ctx.sha,
       type: "commit",
     });
+    assert(
+      typeof tag.sha === "string" && /^[0-9a-f]{40}$/.test(tag.sha),
+      "tag object SHA",
+    );
     const created = await api("git/refs", {
       ref: "refs/tags/" + name,
       sha: tag.sha,
     });
-    same(created.object, { type: "tag", sha: tag.sha });
+    same(object(created.object), { type: "tag", sha: tag.sha });
     await tagCheck(name, tag.sha, ctx, binding);
     oids.push(tag.sha);
   }
@@ -171,19 +264,24 @@ async function claim(ctx, binding) {
   output("revision", digest(rev));
   output("proof", digest([binding, ctx.draft, rev.id, digest(rev)]));
 }
+/**
+ * @param {Context} ctx
+ * @param {string} binding
+ */
 async function claimed(ctx, binding) {
   const [marker, tag] = names(ctx.row);
-  await tagCheck(marker, env.MARKER, ctx, binding);
-  await tagCheck(tag, env.TAG, ctx, binding);
+  await tagCheck(marker, requiredEnv("MARKER"), ctx, binding);
+  await tagCheck(tag, requiredEnv("TAG"), ctx, binding);
   // GitHub hides drafts from read tokens. Bind the claim job's readback until finalize.
   assert.equal(
     env.PROOF,
     digest([binding, ctx.draft, id(env.DRAFT), env.REVISION]),
   );
 }
+/** @param {Context} ctx */
 async function finalize(ctx) {
   const path = "releases/" + id(env.DRAFT);
-  assert.deepEqual(await api(path + "/assets"), []);
+  assert.deepEqual(await list(path + "/assets"), []);
   const rev = revision(await api(path), ctx.draft);
   assert.equal(digest(rev), env.REVISION, "draft changed");
   const result = await api(path, { draft: false }, true);
@@ -202,6 +300,7 @@ async function finalize(ctx) {
     assert(r.published_at);
   }
 }
+/** @param {Context} ctx */
 async function packageArtifact(ctx) {
   const a = await api("actions/artifacts/" + id(env.PACK_ID));
   same(a, {
@@ -210,15 +309,19 @@ async function packageArtifact(ctx) {
     digest: "sha256:" + ctx.row.sha256,
     size_in_bytes: ctx.row.size,
   });
-  same(a.workflow_run, {
+  same(object(a.workflow_run), {
     id: ctx.op,
     head_sha: ctx.sha,
     head_branch: "main",
-    repository_id: ctx.event.repository.id,
-    head_repository_id: ctx.event.repository.id,
+    repository_id: repositoryId,
+    head_repository_id: repositoryId,
   });
   assert.equal(env.PACK_DIGEST, ctx.row.sha256);
 }
+/**
+ * @param {Context} ctx
+ * @param {boolean} wait
+ */
 async function publicRead(ctx, wait) {
   for (let i = 0; i < (wait ? 40 : 1); i++) {
     try {
@@ -231,9 +334,11 @@ async function publicRead(ctx, wait) {
   }
   throw Error("registry pending — never retry submit");
 }
+/** @param {string} mode */
 async function publisher(mode) {
   assert.equal(mode, env.GITHUB_JOB);
-  const event = JSON.parse(readFile(env.GITHUB_EVENT_PATH));
+  const event = object(JSON.parse(readFile(requiredEnv("GITHUB_EVENT_PATH"))));
+  assert(typeof event.before === "string", "push base");
   const sha = git("rev-parse", "HEAD");
   push(env, event, sha);
   const row = candidate(event.before);
@@ -249,9 +354,11 @@ async function publisher(mode) {
     draft: draftBody(row, readFile(paths(row.slug, row.version).notes), sha),
   };
   // Detect incompatible publisher tooling before reserving a version.
-  const { npm } = pinnedNpm();
-  for (const group of Object.values(row.dependencies)) {
-    for (const [name, range] of Object.entries(group)) {
+  const { npm, evidence: runtime } = pinnedNpm();
+  console.log({ runtime });
+  for (const group of Object.values(object(row.dependencies))) {
+    for (const [name, range] of Object.entries(object(group))) {
+      assert(typeof range === "string", "dependency range");
       const spec = npm("npm-package-arg").resolve(name, range);
       assert(
         ["range", "version"].includes(spec.type) && spec.registry,
@@ -290,7 +397,9 @@ async function publisher(mode) {
     if (mode === "prepare") {
       const raw = rehearse(row.slug, row.version);
       checkArchive(raw, row);
-      writeFileSync(env.RUNNER_TEMP + "/release.tgz", raw, { flag: "wx" });
+      writeFileSync(requiredEnv("RUNNER_TEMP") + "/release.tgz", raw, {
+        flag: "wx",
+      });
       return;
     }
     await packageArtifact(ctx);
@@ -300,7 +409,9 @@ async function publisher(mode) {
   await packageArtifact(ctx);
   await claimed(ctx, binding);
   if (mode === "submit") {
-    const raw = readFileSync(env.RUNNER_TEMP + "/approved/release.tgz");
+    const raw = readFileSync(
+      requiredEnv("RUNNER_TEMP") + "/approved/release.tgz",
+    );
     checkArchive(raw, row);
     await registryState(row, ctx.prior, false);
     await inspect(ctx);

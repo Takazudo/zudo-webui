@@ -16,6 +16,7 @@ import {
 import {
   temporary,
   assemble,
+  archiveDigest,
   checkArchive,
   cleanEnv,
 } from "../../tools/release/rehearse.mjs";
@@ -57,7 +58,7 @@ function fixture(home, slug, extra = {}) {
   );
   put(home, directory + "/index.js", "export const ok = true;\n");
 }
-test("two offline package rehearsals per version, dependency order, committed manifest parity", () =>
+test("pinned npm: two offline package rehearsals per version, dependency order, committed manifest parity", () =>
   temporary((home) => {
     const cwd = join(home, "repo");
     mkdirSync(cwd);
@@ -123,6 +124,9 @@ test("two offline package rehearsals per version, dependency order, committed ma
       assert.equal(row.webui?.version, slug === cli ? v : undefined);
       commit();
       const evidence = JSON.parse(command(slug, "--verify"));
+      assert.equal(evidence.runtime.npm, "11.21.3");
+      assert.equal(evidence.runtime.node, "v26.15.0");
+      assert.equal(evidence.runtime.execPath, process.execPath);
       assert.equal(evidence.manifest, hash(raw));
       assert.equal(evidence.integrity, row.integrity);
       assert.equal(git("status", "--short"), "");
@@ -133,37 +137,57 @@ test("reject wrong name, repository directory, publish config, foreign dependenc
     { name: "@takazudo/other" },
     { repository: { directory: "." } },
     { publishConfig: { tag: "other" } },
+    { tag: "other" },
     { dependencies: { other: "file:../wrong" } },
   ]) {
     temporary((home) => {
       fixture(home, ui, extra);
-      assert.throws(() => assemble(home, ui, v, home));
+      assert.throws(
+        () => assemble(home, ui, v, home),
+        /^(AssertionError.*: )?(name|repository|unsafe package settings|registry dependency required)\b/,
+      );
     });
   }
 });
-test("archive changes and reused candidates cannot pass", () =>
+test("pinned npm: archive changes and reused candidates cannot pass", () =>
   temporary((home) => {
     fixture(home, ui);
     const { raw, receipt } = assemble(home, ui, v, home);
-    checkArchive(raw, receipt);
-    raw[2] ^= 1;
-    assert.throws(() => checkArchive(raw, receipt));
-    const first = { ...receipt, slug: ui, version: v, previous: null };
-    const next = {
-      ...first,
-      previous: v,
-      version: "0.1.1",
-      candidate: hash("new"),
-    };
-    assert.equal(checkChain([first, next], ui), next.version);
-    for (const bad of [
-      { version: "0.0.1" },
-      { previous: null },
-      { candidate: first.candidate },
-      { slug: cli },
-    ])
-      assert.throws(() => checkChain([first, { ...next, ...bad }], ui));
+    checkMutation(raw, receipt);
   }));
+
+test("altered bytes and candidate reuse fail without invoking npm", () => {
+  const raw = Buffer.from("fixture");
+  checkMutation(raw, {
+    ...target(ui),
+    ...archiveDigest(raw),
+    candidate: hash("old"),
+  });
+});
+/**
+ * @param {Buffer} raw
+ * @param {{name:string,directory:string,candidate:string,sha256:string,integrity:string,size:number}} receipt
+ */
+function checkMutation(raw, receipt) {
+  checkArchive(raw, receipt);
+  raw[2] ^= 1;
+  assert.throws(() => checkArchive(raw, receipt));
+  const first = { ...receipt, slug: ui, version: v, previous: null };
+  const next = {
+    ...first,
+    previous: v,
+    version: "0.1.1",
+    candidate: hash("new"),
+  };
+  assert.equal(checkChain([first, next], ui), next.version);
+  for (const bad of [
+    { version: "0.0.1" },
+    { previous: null },
+    { candidate: first.candidate },
+    { slug: cli },
+  ])
+    assert.throws(() => checkChain([first, { ...next, ...bad }], ui));
+}
 test("stable versions, bilingual notes and two exact additions only", () => {
   for (const bad of [
     "01.0.0",
