@@ -1,33 +1,50 @@
-import { globSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
-mkdirSync("src/styleguide", { recursive: true });
-const names = Array.from(
-  readFileSync("src/styles/ui-tokens.css", "utf8").matchAll(
-    /^\s*(--[\w-]+):/gm,
-  ),
-  (m) => m[1],
-);
-if (new Set(names).size !== names.length)
-  throw new Error("Duplicate declaration in base token file");
-const docsDir = "src/content/docs";
-const chapters = [...globSync(docsDir + "/*.mdx")]
-  .map((file) => {
-    const source = readFileSync(file, "utf8");
-    const id = file.split(/[\\/]/).pop().slice(0, -4);
-    const label = source.match(/^title: "(.+)"$/m)?.[1];
-    const order = Number(source.match(/^sidebar_position: (\d+)$/m)?.[1]);
-    if (!label || !order) throw Error("Invalid chapter " + file);
-    return { id, label, order, href: "/docs/" + id + "/" };
-  })
-  .sort((a, b) => a.order - b.order);
-if (chapters.some((item, i) => item.order !== i + 1))
-  throw Error("Invalid chapter sequence");
-writeFileSync(
-  "src/styleguide/inputs.mjs",
-  Object.entries({ names, docsDir, chapters })
-    .map(
-      ([key, value]) =>
-        "export const " + key + " = " + JSON.stringify(value, null, 2) + ";\n",
-    )
-    .join(""),
-);
+import { join } from "node:path";
+import { definePlugin } from "@takazudo/zfb/plugins";
+import { load } from "cheerio";
+
+if (import.meta.main) {
+  mkdirSync("src/styleguide", { recursive: true });
+  const names = Array.from(
+    readFileSync("src/styles/ui-tokens.css", "utf8").matchAll(
+      /^\s*(--[\w-]+):/gm,
+    ),
+    (m) => m[1],
+  );
+  if (new Set(names).size !== names.length)
+    throw new Error("Duplicate declaration in base token file");
+  const docsDir = "src/content/docs";
+  writeFileSync(
+    "src/styleguide/inputs.mjs",
+    Object.entries({ names, docsDir })
+      .map(
+        ([key, value]) =>
+          "export const " +
+          key +
+          " = " +
+          JSON.stringify(value, null, 2) +
+          ";\n",
+      )
+      .join(""),
+  );
+}
+
+// SG 0.16 renders the source list before all dashboards. Move that one
+// section in static HTML so reading, tab and visual order agree even offline.
+export default definePlugin({
+  name: "token-reading-order",
+  postBuild({ outDir }) {
+    const file = join(outDir, "tokens/index.html");
+    const $ = load(readFileSync(file, "utf8"));
+    const scopes = $("article [data-sg-scopes]");
+    if (scopes.length !== 1) throw Error("Unexpected SG declaration list");
+    scopes
+      .children("p")
+      .text(
+        "各スコープの宣言を CSS の記述順に示します。出典はファイル名、行、列の順です。",
+      );
+    scopes.parent().append(scopes);
+    writeFileSync(file, $.html());
+  },
+});

@@ -4,6 +4,8 @@ description: "新規ホストの基準版、初回セットアップ、日々の
 sidebar_position: 2
 ---
 
+作業者によってビルド結果が違うとき、最初に何を比べますか？
+
 ## 実行環境を固定する
 
 mise.toml が Node.js 26.15.0 と pnpm 12.29.0 を指定し、package.json の packageManager も同じ pnpm を選ぶ。端末の設定に依存せず実行するには、各コマンドを mise exec に渡す。
@@ -13,9 +15,10 @@ mise exec -- node --version
 mise exec -- pnpm --version
 mise exec -- pnpm install --frozen-lockfile
 mise exec -- pnpm install --dir tests/consumers --frozen-lockfile
+mise exec -- pnpm install --dir tools/deploy --frozen-lockfile
 ```
 
-ロックファイルとの不一致で止まったら、まずブランチと依存定義を照合する。更新時だけ依存定義とロックファイルを一緒にレビューする。新しい端末では[初回起動](/docs/getting-started/)の mise install を先に済ませる。
+ロックファイルとの不一致で止まったら、まずブランチと依存定義を照合する。更新時だけ依存定義とロックファイルを一緒にレビューする。新しい端末では[初回起動](../getting-started/index.mdx)の mise install を先に済ませる。
 
 ## 生成からブラウザーまで
 
@@ -28,7 +31,7 @@ mise exec -- pnpm check
 mise exec -- pnpm test
 mise exec -- pnpm build
 mise exec -- pnpm check:links
-mise exec -- pnpm exec playwright install chromium --only-shell
+mise exec -- pnpm exec playwright install --with-deps chromium --only-shell
 mise exec -- pnpm test:e2e
 ```
 

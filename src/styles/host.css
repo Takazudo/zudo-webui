@@ -31,36 +31,6 @@ html:root {
   --sg-accent: var(--color-zui-primary);
   --sg-on-accent: var(--color-zui-on-primary);
 }
-.zui-home {
-  background: var(--color-zui-bg);
-  min-height: 100dvh;
-}
-.zui-home header,
-.zui-brand {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--spacing-zui-ui-group);
-}
-.zui-home header {
-  padding: 0.75rem 4%;
-  justify-content: space-between;
-  background: var(--color-zui-panel);
-  border-bottom: 1px solid var(--color-zui-border);
-}
-.zui-brand {
-  font: 400 1.5rem/1.4 var(--font-zui-display);
-  color: var(--color-zui-primary);
-}
-.zui-home main {
-  width: min(92%, 64rem);
-  margin-inline: auto;
-  padding-block: 3rem;
-}
-.zui-home h1 {
-  font: 400 clamp(1.65rem, 3.25vw, 2.25rem)/1.45 var(--font-zui-display);
-  margin-block-end: 0.5em;
-}
 :root:not(:has([data-sg-engine-route])) article.zd-content {
   font: 400 var(--text-zui-prose-body)/var(--leading-zui-prose-body)
     var(--font-zui-sans);
@@ -75,79 +45,6 @@ html:root {
   font: inherit;
   margin-block: var(--spacing-zui-prose-paragraph) 0;
 }
-.zui-home header button {
-  min-inline-size: max(var(--size-zui-ui-control), var(--size-zui-ui-touch));
-  min-block-size: max(var(--size-zui-ui-control), var(--size-zui-ui-touch));
-  color: var(--color-zui-fg);
-}
-.zui-home .zui-demo {
-  border: 1px solid var(--color-zui-border);
-  min-width: 0;
-}
-.zui-home .zui-demo > div > h2 {
-  font: 400 1.125rem/1.5 var(--font-zui-sans);
-}
-.zui-demo > div {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.75rem 1rem;
-  justify-content: space-between;
-  border-bottom: 1px solid var(--color-zui-border);
-}
-.zui-demo label {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4em;
-  min-height: max(var(--size-zui-ui-touch), var(--size-zui-ui-control));
-}
-.zui-demo input {
-  appearance: none;
-  border: 1px solid var(--color-zui-field-border);
-  border-radius: 50%;
-  background: var(--color-zui-bg);
-  flex: none;
-  width: 1.1em;
-  height: 1.1em;
-}
-.zui-demo input:checked {
-  background: radial-gradient(
-    circle,
-    var(--color-zui-primary) 47%,
-    var(--color-zui-bg) 49%
-  );
-}
-@media (forced-colors: active) {
-  .zui-demo input {
-    appearance: auto;
-  }
-}
-.zui-demo fieldset {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  min-width: 0;
-}
-.zui-index {
-  margin-block: 1.5rem;
-  background: var(--color-zui-panel);
-  padding-block: var(--spacing-zui-ui-group);
-}
-.zui-index label:not([hidden]) {
-  display: grid;
-  margin: 0 var(--spacing-zui-ui-inset) var(--spacing-zui-ui-group);
-  gap: var(--spacing-zui-ui-item);
-}
-.zui-index input {
-  min-width: 0;
-  padding-inline: 0.5em;
-  background: var(--color-zui-bg);
-  color: inherit;
-  min-block-size: max(var(--size-zui-ui-control), var(--size-zui-ui-touch));
-  border: 1px solid var(--color-zui-field-border);
-  border-radius: 0;
-}
 .zui-route-status {
   position: fixed;
   inset-block-end: 1rem;
@@ -158,30 +55,6 @@ html:root {
   z-index: 100;
   pointer-events: none;
 }
-.zui-home main {
-  display: grid;
-  gap: 2rem;
-}
-.zui-home main > div {
-  min-width: 0;
-}
-.zui-caption {
-  color: var(--color-zui-muted);
-  margin-block: 0.9rem;
-  line-height: 1.75;
-}
-@media (min-width: 55em) {
-  .zui-home main {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-    padding-block: 5rem;
-  }
-}
-@media (min-width: 67em) {
-  .zui-home main {
-    gap: 4rem;
-  }
-}
-
 /* Keep package chrome separate from rendered examples and iframe content. */
 :root:not([data-sg-preview-doc])
   :is(
@@ -284,4 +157,9 @@ html:root {
 /* SG's preferred width must still fit inside a zoomed catalog column. */
 :root .sg-search-field {
   min-inline-size: min(100%, 14rem);
+}
+
+article.zd-content :is(td, th, p, li) code {
+  overflow-wrap: anywhere;
+  white-space: normal;
 }

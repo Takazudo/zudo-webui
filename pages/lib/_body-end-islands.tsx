@@ -1,20 +1,4 @@
-// Host-side body-end islands helper.
-//
-// Mirrors the sibling zudo-doc showcase's pages/lib/_body-end-islands.tsx,
-// minus the doc-site islands this starter has no use for (AI chat, mermaid,
-// doc-history, client-router bootstrap): this starter mounts only the
-// engine's preview zdtp token panel bootstrap (`toggle-preview-token-panel`),
-// which the header trigger `withZudoSg` injects opens on engine routes.
-//
-// pages/index.tsx imports this file directly (as well as reaching it through
-// `_chrome-bindings.tsx`'s `chromeBindingsModule` wiring), so zfb's island
-// scanner is guaranteed to walk page -> this helper -> the real
-// engine-route bootstrap wrapper and register its constructor under the
-// SSR marker name. `chromeBindingsModule` then makes the injected
-// /components/* and /tokens routes render the same marker, so they hydrate
-// against that registered constructor too — not just this starter's
-// host-owned `/`.
-
+// Shared by the standard home, chapters and SG routes through chromeBindings.
 import type { Description } from "@takazudo/zfb/zudo-react";
 import SiteMotion from "./_site-motion";
 import { Island } from "@takazudo/zfb";
