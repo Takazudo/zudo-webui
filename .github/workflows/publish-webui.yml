@@ -1,0 +1,245 @@
+name: Publish WebUI
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+concurrency:
+  group: zudo-webui-release
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    if: >-
+      github.repository == 'Takazudo/zudo-webui' &&
+      github.event.repository.id == 1513536111 && !github.event.repository.fork &&
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      github.event.after == github.sha && github.run_attempt == '1' &&
+      !github.event.created && !github.event.deleted && !github.event.forced
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      pull-requests: read
+      contents: read
+    outputs:
+      candidate: ${{ steps.release.outputs.candidate }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 26.15.0
+          package-manager-cache: false
+      - id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/release/pipeline.mjs gate
+
+  evidence:
+    needs: [gate]
+    if: github.run_attempt == '1' && needs.gate.outputs.candidate == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions:
+      actions: read
+      pull-requests: read
+      contents: read
+    outputs:
+      binding: ${{ steps.release.outputs.binding }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 26.15.0
+          package-manager-cache: false
+      - id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/release/pipeline.mjs evidence
+
+  prepare:
+    needs: [evidence]
+    if: github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      pull-requests: read
+      contents: read
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+      digest: ${{ steps.upload.outputs.artifact-digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 26.15.0
+          package-manager-cache: false
+      - name: Set up the pinned pack tool
+        working-directory: ${{ runner.temp }}
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pack-tools" --ignore-scripts --no-audit --no-fund pnpm@12.29.0
+          echo "$RUNNER_TEMP/pack-tools/node_modules/.bin" >> "$GITHUB_PATH"
+      - id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BINDING: ${{ needs.evidence.outputs.binding }}
+        run: node tools/release/pipeline.mjs prepare
+      - id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ runner.temp }}/release.tgz
+          archive: false
+          if-no-files-found: error
+
+  claim:
+    needs: [prepare, evidence]
+    if: github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      pull-requests: read
+      contents: write
+    outputs:
+      marker: ${{ steps.release.outputs.marker }}
+      tag: ${{ steps.release.outputs.tag }}
+      draft: ${{ steps.release.outputs.draft }}
+      proof: ${{ steps.release.outputs.proof }}
+      revision: ${{ steps.release.outputs.revision }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 26.15.0
+          package-manager-cache: false
+      - id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BINDING: ${{ needs.evidence.outputs.binding }}
+          PACK_ID: ${{ needs.prepare.outputs.artifact }}
+          PACK_DIGEST: ${{ needs.prepare.outputs.digest }}
+        run: node tools/release/pipeline.mjs claim
+
+  submit:
+    needs: [claim, evidence, prepare]
+    if: github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      actions: read
+      pull-requests: read
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 26.15.0
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.prepare.outputs.artifact }}
+          path: ${{ runner.temp }}/approved
+          digest-mismatch: error
+          merge-multiple: true
+      - id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BINDING: ${{ needs.evidence.outputs.binding }}
+          PACK_ID: ${{ needs.prepare.outputs.artifact }}
+          PACK_DIGEST: ${{ needs.prepare.outputs.digest }}
+          MARKER: ${{ needs.claim.outputs.marker }}
+          TAG: ${{ needs.claim.outputs.tag }}
+          DRAFT: ${{ needs.claim.outputs.draft }}
+          REVISION: ${{ needs.claim.outputs.revision }}
+          PROOF: ${{ needs.claim.outputs.proof }}
+        run: node tools/release/pipeline.mjs submit
+
+  verify:
+    name: Verify npm release
+    needs: [submit, evidence, prepare, claim]
+    if: github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      actions: read
+      pull-requests: read
+      contents: read
+    outputs:
+      verified: ${{ steps.release.outputs.verified }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 26.15.0
+          package-manager-cache: false
+      - id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BINDING: ${{ needs.evidence.outputs.binding }}
+          PACK_ID: ${{ needs.prepare.outputs.artifact }}
+          PACK_DIGEST: ${{ needs.prepare.outputs.digest }}
+          MARKER: ${{ needs.claim.outputs.marker }}
+          TAG: ${{ needs.claim.outputs.tag }}
+          DRAFT: ${{ needs.claim.outputs.draft }}
+          REVISION: ${{ needs.claim.outputs.revision }}
+          PROOF: ${{ needs.claim.outputs.proof }}
+        run: node tools/release/pipeline.mjs verify
+
+  finalize:
+    needs: [verify, evidence, prepare, claim]
+    if: github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    permissions:
+      actions: read
+      pull-requests: read
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 26.15.0
+          package-manager-cache: false
+      - id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BINDING: ${{ needs.evidence.outputs.binding }}
+          PACK_ID: ${{ needs.prepare.outputs.artifact }}
+          PACK_DIGEST: ${{ needs.prepare.outputs.digest }}
+          MARKER: ${{ needs.claim.outputs.marker }}
+          TAG: ${{ needs.claim.outputs.tag }}
+          DRAFT: ${{ needs.claim.outputs.draft }}
+          REVISION: ${{ needs.claim.outputs.revision }}
+          PROOF: ${{ needs.claim.outputs.proof }}
+          VERIFIED: ${{ needs.verify.outputs.verified }}
+        run: node tools/release/pipeline.mjs finalize

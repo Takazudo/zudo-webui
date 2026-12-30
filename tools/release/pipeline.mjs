@@ -1,0 +1,321 @@
+import assert from "node:assert/strict";
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+import { setTimeout as delay } from "node:timers/promises";
+import {
+  candidate,
+  encode,
+  git,
+  hash,
+  history,
+  paths,
+  readFile,
+  repo,
+  same,
+} from "./contract.mjs";
+import {
+  push,
+  merger,
+  protection,
+  checksId,
+  runIdentity,
+  uniqueRun,
+  evidence,
+  names,
+  noCollision,
+  draftBody,
+  revision,
+} from "./guards.mjs";
+import { rehearse, checkArchive } from "./rehearse.mjs";
+import {
+  registryState,
+  verifyRegistry,
+  Pending,
+  submit,
+  install,
+  pinnedNpm,
+} from "./registry.mjs";
+
+const env = process.env;
+const digest = (data) => hash(JSON.stringify(data));
+function output(key, value) {
+  assert.match(String(value), /^[a-f0-9]+$/);
+  appendFileSync(env.GITHUB_OUTPUT, key + "=" + value + "\n");
+}
+function id(value) {
+  assert(Number.isSafeInteger(+value) && +value > 0);
+  return +value;
+}
+async function api(path, body, patch = false) {
+  const response = await fetch(
+    "https://api.github.com/repos/" + repo + "/" + path,
+    {
+      method: patch ? "PATCH" : body ? "POST" : "GET",
+      redirect: "error",
+      signal: AbortSignal.timeout(25000),
+      headers: {
+        Authorization: "Bearer " + env.GH_TOKEN,
+        "Content-Type": "application/json",
+      },
+      body: body && JSON.stringify(body),
+    },
+  );
+  assert.equal(
+    response.status,
+    body && !patch ? 201 : 200,
+    "GitHub " + path + " " + response.status,
+  );
+  return response.json();
+}
+async function inspect(ctx) {
+  const { row, sha, event, op } = ctx;
+  const policy = JSON.parse(readFile("tools/release/policy.json"));
+  const rule = await api("rulesets/" + id(policy.id));
+  protection(await api("branches/main"), sha, rule, policy);
+  const commit = await api("commits/" + sha);
+  const prs = await api("commits/" + sha + "/pulls?per_page=100");
+  const matching = prs.filter(
+    (p) => p.merge_commit_sha === sha && p.base.ref === "main" && p.merged_at,
+  );
+  assert.equal(matching.length, 1, "merged PR");
+  const pr = await api("pulls/" + id(matching[0].number));
+  merger(env, event, commit, pr, row);
+  const files = await api("pulls/" + id(pr.number) + "/files");
+  assert.deepEqual(
+    files.map((f) => [f.filename, f.status]).sort(),
+    commit.files.map((f) => [f.filename, f.status]).sort(),
+  );
+  const run = await api("actions/runs/" + op);
+  runIdentity(run, sha, ctx.tree, true);
+  assert.equal(run.id, op);
+  return { run, pr: pr.number, policy: digest(policy) };
+}
+async function runs(sha, workflow) {
+  const list = await api(
+    "actions/workflows/" +
+      workflow +
+      "/runs?event=push&branch=main&head_sha=" +
+      sha,
+  );
+  return uniqueRun(list);
+}
+async function readEvidence(ctx, info, wait) {
+  const publisher = await runs(ctx.sha, id(info.run.workflow_id));
+  assert.equal(publisher?.id, ctx.op, "concurrent publication");
+  let first;
+  for (let i = 0; i < (wait ? 70 : 1); i++) {
+    const run = await runs(ctx.sha, checksId);
+    if (run) {
+      runIdentity(run, ctx.sha, ctx.tree, false);
+      first ??= run.id;
+      assert.equal(run.id, first);
+      if (run.status === "completed") {
+        const path = "actions/runs/" + id(run.id);
+        const jobs = await api(path + "/attempts/1/jobs?per_page=100");
+        assert.equal(jobs.total_count, jobs.jobs.length);
+        const artifacts = await api(path + "/artifacts");
+        assert.equal(artifacts.total_count, artifacts.artifacts.length);
+        const site = artifacts.artifacts.filter((a) => a.name === "site-1.tar");
+        assert.equal(site.length, 1);
+        return evidence(info.run, run, jobs.jobs, site[0]);
+      }
+    } else assert(!first, "lost CI");
+    if (wait) await delay(25000);
+  }
+  throw Error("independent CI incomplete");
+}
+async function ref(name) {
+  const rows = await api("git/matching-refs/tags/" + name);
+  return rows.find((r) => r.ref === "refs/tags/" + name);
+}
+async function vacant(row) {
+  const refs = await Promise.all(names(row).map(ref));
+  for (let page = 1; page <= 100; page++) {
+    const batch = await api("releases?per_page=100&page=" + page);
+    noCollision(refs, batch, row);
+    if (batch.length < 100) return;
+  }
+  throw Error("incomplete releases");
+}
+async function tagCheck(name, oid, ctx, binding) {
+  assert.match(oid, /^[0-9a-f]{40}$/);
+  same((await ref(name)).object, { type: "tag", sha: oid });
+  const tag = await api("git/tags/" + oid);
+  same(tag, { sha: oid, tag: name });
+  assert([binding, binding + "\n"].includes(tag.message));
+  same(tag.object, { type: "commit", sha: ctx.sha });
+}
+async function claim(ctx, binding) {
+  const oids = [];
+  // POST only. The first successful marker creation permanently consumes this version.
+  for (const name of names(ctx.row)) {
+    const tag = await api("git/tags", {
+      tag: name,
+      message: binding,
+      object: ctx.sha,
+      type: "commit",
+    });
+    const created = await api("git/refs", {
+      ref: "refs/tags/" + name,
+      sha: tag.sha,
+    });
+    same(created.object, { type: "tag", sha: tag.sha });
+    await tagCheck(name, tag.sha, ctx, binding);
+    oids.push(tag.sha);
+  }
+  const draft = await api("releases", ctx.draft);
+  const rev = revision(await api("releases/" + id(draft.id)), ctx.draft);
+  assert.deepEqual(rev, revision(draft, ctx.draft));
+  output("marker", oids[0]);
+  output("tag", oids[1]);
+  output("draft", rev.id);
+  output("revision", digest(rev));
+  output("proof", digest([binding, ctx.draft, rev.id, digest(rev)]));
+}
+async function claimed(ctx, binding) {
+  const [marker, tag] = names(ctx.row);
+  await tagCheck(marker, env.MARKER, ctx, binding);
+  await tagCheck(tag, env.TAG, ctx, binding);
+  // GitHub hides drafts from read tokens. Bind the claim job's readback until finalize.
+  assert.equal(
+    env.PROOF,
+    digest([binding, ctx.draft, id(env.DRAFT), env.REVISION]),
+  );
+}
+async function finalize(ctx) {
+  const path = "releases/" + id(env.DRAFT);
+  assert.deepEqual(await api(path + "/assets"), []);
+  const rev = revision(await api(path), ctx.draft);
+  assert.equal(digest(rev), env.REVISION, "draft changed");
+  const result = await api(path, { draft: false }, true);
+  for (const r of [
+    result,
+    await api(path),
+    await api("releases/tags/" + ctx.draft.tag_name),
+  ]) {
+    same(r, {
+      ...ctx.draft,
+      draft: false,
+      id: rev.id,
+      node_id: rev.node,
+      assets: [],
+    });
+    assert(r.published_at);
+  }
+}
+async function packageArtifact(ctx) {
+  const a = await api("actions/artifacts/" + id(env.PACK_ID));
+  same(a, {
+    name: "release.tgz",
+    expired: false,
+    digest: "sha256:" + ctx.row.sha256,
+    size_in_bytes: ctx.row.size,
+  });
+  same(a.workflow_run, {
+    id: ctx.op,
+    head_sha: ctx.sha,
+    head_branch: "main",
+    repository_id: ctx.event.repository.id,
+    head_repository_id: ctx.event.repository.id,
+  });
+  assert.equal(env.PACK_DIGEST, ctx.row.sha256);
+}
+async function publicRead(ctx, wait) {
+  for (let i = 0; i < (wait ? 40 : 1); i++) {
+    try {
+      const meta = await registryState(ctx.row, ctx.prior, true);
+      return await verifyRegistry(ctx.row, meta, ctx.sha, ctx.op);
+    } catch (error) {
+      if (!(error instanceof Pending) || !wait) throw error;
+      await delay(25000);
+    }
+  }
+  throw Error("registry pending — never retry submit");
+}
+async function publisher(mode) {
+  assert.equal(mode, env.GITHUB_JOB);
+  const event = JSON.parse(readFile(env.GITHUB_EVENT_PATH));
+  const sha = git("rev-parse", "HEAD");
+  push(env, event, sha);
+  const row = candidate(event.before);
+  if (!row && mode === "gate") return console.log("HOLD — no release changes");
+  assert(row);
+  const ctx = {
+    sha,
+    row,
+    event,
+    op: id(env.GITHUB_RUN_ID),
+    tree: git("rev-parse", "HEAD^{tree}"),
+    prior: history(row.slug, event.before),
+    draft: draftBody(row, readFile(paths(row.slug, row.version).notes), sha),
+  };
+  // Detect incompatible publisher tooling before reserving a version.
+  const { npm } = pinnedNpm();
+  for (const group of Object.values(row.dependencies)) {
+    for (const [name, range] of Object.entries(group)) {
+      const spec = npm("npm-package-arg").resolve(name, range);
+      assert(
+        ["range", "version"].includes(spec.type) && spec.registry,
+        "invalid dependency",
+      );
+    }
+  }
+  const info = await inspect(ctx);
+  if (mode === "gate") {
+    await vacant(row);
+    await registryState(row, ctx.prior, false);
+    return output("candidate", "1");
+  }
+  const ci = await readEvidence(ctx, info, mode === "evidence");
+  const receipt = {
+    sha,
+    tree: ctx.tree,
+    op: ctx.op,
+    pr: info.pr,
+    policy: info.policy,
+    manifest: hash(encode(row)),
+    ...ci,
+  };
+  const binding = digest(receipt);
+  console.log({ receipt, binding });
+  if (mode === "evidence") {
+    await inspect(ctx);
+    await vacant(row);
+    await registryState(row, ctx.prior, false);
+    return output("binding", binding);
+  }
+  assert.equal(env.BINDING, binding);
+  if (mode === "prepare" || mode === "claim") {
+    await vacant(row);
+    await registryState(row, ctx.prior, false);
+    if (mode === "prepare") {
+      const raw = rehearse(row.slug, row.version);
+      checkArchive(raw, row);
+      writeFileSync(env.RUNNER_TEMP + "/release.tgz", raw, { flag: "wx" });
+      return;
+    }
+    await packageArtifact(ctx);
+    await inspect(ctx);
+    return claim(ctx, binding);
+  }
+  await packageArtifact(ctx);
+  await claimed(ctx, binding);
+  if (mode === "submit") {
+    const raw = readFileSync(env.RUNNER_TEMP + "/approved/release.tgz");
+    checkArchive(raw, row);
+    await registryState(row, ctx.prior, false);
+    await inspect(ctx);
+    return submit(raw, row, env);
+  }
+  assert(["verify", "finalize"].includes(mode));
+  const { raw, proof } = await publicRead(ctx, mode === "verify");
+  const verified = digest([binding, env.PROOF, proof, hash(raw)]);
+  if (mode === "verify") {
+    install(raw, row);
+    return output("verified", verified);
+  }
+  assert.equal(env.VERIFIED, verified);
+  await claimed(ctx, binding);
+  await inspect(ctx);
+  return finalize(ctx);
+}
+if (import.meta.main) await publisher(process.argv[2]);
