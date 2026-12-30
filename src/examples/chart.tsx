@@ -1,6 +1,6 @@
-export function Chart({ current }: { current?: string }) {
+export function Chart() {
   return (
-    <figure class="zui-envelope" data-current={current}>
+    <figure class="zui-envelope">
       <svg
         viewBox="0 0 570 180"
         role="img"
@@ -11,9 +11,9 @@ export function Chart({ current }: { current?: string }) {
           d="M22 20 V151 H547 M22 57H548 M22 103H548 M98 18V151 M217 18V151 M378 18V151"
         />
         <path d="M22 151L98 19Q126 85 217 85H378Q405 151 547 151" />
-        <path data-stage="attack" d="M22 151L98 19" />
-        <path data-stage="decay" d="M98 19Q126 85 217 85" />
-        <path data-stage="release" d="M378 85Q405 151 547 151" />
+        <path d="M22 151L98 19" />
+        <path d="M98 19Q126 85 217 85" />
+        <path d="M378 85Q405 151 547 151" />
         <text x="29" y="173">
           Attack
         </text>
