@@ -13,17 +13,35 @@ async function open(page: Page, app: string) {
   expect(errors).toEqual([]);
 }
 test.use({ viewport: { width: 1440, height: 900 } });
-test("index and matching story links", async ({ page }) => {
-  await page.goto("/examples/");
-  await expect(page.locator("nav a")).toHaveCount(4);
-  await page.getByRole("link", { name: /Doc Cloud/ }).click();
-  await expect(page.getByRole("link", { name: "tree の実例" })).toHaveAttribute(
-    "href",
-    "/components/tree/",
-  );
-  await page.getByRole("link", { name: "ページ遷移のレシピ" }).click();
-  await expect(page).toHaveURL(/\/recipes\/$/);
-});
+for (const [app, title, repo, story] of [
+  ["doc", "zudo-doc-cloud", "zudolab/zudo-doc-cloud", "tree"],
+  ["team", "zudo-team-posts", "Takazudo/zudo-team-posts", "notice"],
+  ["pattern", "zudo-pgen", "zudolab/zudo-pattern-gen", "button"],
+  ["plan", "zudo-website-planner", "Takazudo/zudo-website-planner", "dialog"],
+]) {
+  test(app + " product identity and links", async ({ page }) => {
+    await open(page, app);
+    await expect(page).toHaveTitle(title + " ｜ zudo-webui");
+    await expect(
+      page.getByRole("region", { name: title, exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: /製品別の作例/ }),
+    ).toHaveAttribute("href", "/docs/products/");
+    await expect(
+      page.getByRole("link", { name: story + " の実例" }),
+    ).toHaveAttribute("href", "/components/" + story + "/");
+    await expect(
+      page.getByRole("link", { name: title + " の実装（GitHub）" }),
+    ).toHaveAttribute("href", "https://github.com/" + repo);
+    await expect(page.locator("main > footer")).toContainText("サンプルデータ");
+    await button(page, "明暗を並べる").press("Enter");
+    for (const mode of ["ライト", "ダーク"])
+      await expect(
+        page.getByRole("region", { name: title + "（" + mode + "）" }),
+      ).toBeVisible();
+  });
+}
 for (const app of ["doc", "team"]) {
   test(app + " independent text and UI metrics", async ({ page }) => {
     await open(page, app);
@@ -40,6 +58,17 @@ for (const app of ["doc", "team"]) {
         await density(page).selectOption(name);
         await expect(save).toHaveCSS("height", root * scale + "px");
         await expect(save).toHaveCSS("font-size", root * 0.875 + "px");
+        if (app === "team") {
+          const adjacent = button(page, "保存した記事");
+          await expect(adjacent).toHaveCSS(
+            "height",
+            root * (name === "compact" ? 2 : 2.5) + "px",
+          );
+          await expect(adjacent).toHaveCSS(
+            "margin-top",
+            root * (name === "compact" ? 0.25 : 0.375) + "px",
+          );
+        }
         await expect(prose).toHaveCSS("font-size", root * 1.0625 + "px");
         await expect(prose).toHaveCSS(
           "line-height",
@@ -49,7 +78,21 @@ for (const app of ["doc", "team"]) {
           "margin-top",
           root * 1.0625 + "px",
         );
+        const diagram = prose.locator("figure svg");
+        const geometry = () =>
+          diagram.evaluate((el) => [
+            el.clientWidth,
+            el.clientHeight,
+            el.getAttribute("viewBox"),
+          ]);
+        const before = await geometry();
         await page.getByRole("combobox", { name: "本文" }).selectOption("150");
+        expect(await geometry()).toEqual(before);
+        if (app === "team")
+          await expect(button(page, "追加")).toHaveCSS(
+            "height",
+            root * 2.25 + "px",
+          );
         await expect(save).toHaveCSS("height", root * scale + "px");
         await expect(prose).toHaveCSS("font-size", root * 1.59375 + "px");
         await page.getByRole("combobox", { name: "本文" }).selectOption("100");
@@ -63,9 +106,19 @@ test("Doc keeps drafts by page through failure and retry", async ({ page }) => {
   await editor.fill("# 新しい見出し\n\n試作中 <script>");
   await button(page, "失敗を試す").click();
   await expect(page.getByRole("alert")).toContainText("保存に失敗");
+  const group = page.getByRole("link", { name: "音作りの基本", exact: true });
+  const toggle = page.getByRole("button", { name: /「音作りの基本」を/ });
+  await toggle.press("Space");
+  await expect(editor).toHaveValue(/新しい見出し/);
+  await group.press("Enter");
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(editor).toHaveValue(/音作りの基本/);
+  await toggle.press("Enter");
   await button(page, "フィルター").press("Enter");
   await expect(editor).toHaveValue(/フィルター/);
   await button(page, "ADSR と音の輪郭").press("Enter");
+  await expect(editor).toHaveValue("# 新しい見出し\n\n試作中 <script>");
+  await expect(page.getByRole("alert")).toContainText("保存に失敗");
   await button(page, "再試行").click();
   await expect(
     page.getByText("このページを保存しました。").first(),
@@ -94,7 +147,17 @@ test("Team comments, validation, bookmarks and empty filter", async ({
     "font-weight",
     "400",
   );
+  const search = page.getByRole("searchbox", { name: "記事を検索" });
+  await search.fill("存在しない記事");
+  await expect(
+    page.getByText("該当する記事がありません。").first(),
+  ).toBeVisible();
+  await search.clear();
   await button(page, "追加").click();
+  await expect(page.getByLabel("コメントを書く").first()).toBeFocused();
+  await expect(
+    page.getByLabel("コメントを書く").first(),
+  ).toHaveAccessibleDescription("コメントを入力してください。");
   await expect(
     page.getByText("コメントを入力してください。").first(),
   ).toBeVisible();
@@ -122,6 +185,8 @@ test("Pattern rejects empty seed, exports identical artwork in both themes", asy
   const seed = page.getByLabel("シード").first();
   await seed.fill("");
   await expect(button(page, "SVG 書き出し")).toBeDisabled();
+  await expect(seed).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByText(/整数を入力/).first()).toBeVisible();
   await seed.fill("398");
   await button(page, "市松").click();
   await button(page, "藍染").click();
@@ -133,9 +198,16 @@ test("Pattern rejects empty seed, exports identical artwork in both themes", asy
       .click();
     return readFile(await (await wait).path(), "utf8");
   }
+  const artwork = page.locator(".ex-art:visible svg");
+  const dimensions = () =>
+    artwork.evaluate((el) => [el.clientWidth, el.clientHeight]);
+  const size = await dimensions();
   const bytes = await download();
   expect(bytes).toContain('width="1200" height="800"');
   await density(page).selectOption("standard");
+  await page.emulateMedia({ colorScheme: "dark" });
+  expect(await dimensions()).toEqual(size);
+  expect(await download()).toBe(bytes);
   await button(page, "明暗を並べる").click();
   await button(page, "拡大").click();
   expect(await download(true)).toBe(bytes);
@@ -180,6 +252,10 @@ test("Planner geometry, isolated zoom, shared selection and keyboard tool", asyn
   expect((await tool.boundingBox())!.height).toBeGreaterThan(size!.height);
   await page.keyboard.press("Escape");
   await expect(tool).toBeHidden();
+  await expect(button(page, "詳細ツール")).toBeFocused();
+  await density(page).selectOption("compact");
+  await expect(button(page, "倍率を戻す")).toHaveText("125%");
+  expect(await positions()).toEqual(initial);
 });
 
 test.describe("narrow panel keyboard flow", () => {
@@ -197,9 +273,7 @@ test.describe("narrow panel keyboard flow", () => {
         }
         await button(page, "ページ").press("Enter");
         await expect(page.locator("[data-region=list]:visible")).toBeFocused();
-        const toggle = tree
-          .locator(doc ? ".zui-tree-folder" : ".zui-tree-toggle")
-          .nth(1);
+        const toggle = tree.locator(".zui-tree-toggle").nth(1);
         const selected = tree.locator("[aria-current]");
         const label = await selected.textContent();
         const mark = toggle.locator(".zui-tree-mark");
@@ -234,6 +308,23 @@ test.describe("narrow panel keyboard flow", () => {
       },
     );
   }
+  test("Pattern keeps settings across keyboard panel changes", async ({
+    page,
+  }) => {
+    await open(page, "pattern");
+    await button(page, "設定").press("Enter");
+    const seed = page.getByLabel("シード").first();
+    await seed.fill("123");
+    await button(page, "藍染").press("Enter");
+    await button(page, "図柄").press("Enter");
+    await button(page, "市松").press("Enter");
+    await page.keyboard.press("Escape");
+    await expect(page.locator("[data-region=work]:visible")).toBeFocused();
+    await expect(page.locator(".ex-foot:visible")).toContainText("Seed 123");
+    await button(page, "設定").press("Enter");
+    await expect(seed).toHaveValue("123");
+    await expect(button(page, "藍染")).toHaveAttribute("aria-pressed", "true");
+  });
   test("Team contents jump opens and focuses article", async ({ page }) => {
     await open(page, "team");
     await button(page, "目次").press("Enter");
@@ -244,37 +335,43 @@ test.describe("narrow panel keyboard flow", () => {
   });
 });
 
-test("Planner columns bracket 55em and 67em without page overflow", async ({
-  page,
-}) => {
-  await open(page, "plan");
-  for (const root of [16, 20, 24]) {
-    await page
-      .locator("html")
-      .evaluate((el, size) => (el.style.fontSize = size + "px"), root);
-    for (const width of [
-      390,
-      55 * root - 1,
-      55 * root + 1,
-      67 * root - 1,
-      67 * root + 1,
-    ]) {
-      await page.setViewportSize({ width, height: 844 });
-      for (const [region, limit] of [
-        ["list", 55],
-        ["tools", 67],
-      ] as const)
-        await expect(
-          page.locator('[data-region="' + region + '"]:visible'),
-        ).toHaveCount(width > limit * root ? 1 : 0);
-      expect(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth - innerWidth,
-        ),
-      ).toBe(0);
-    }
-  }
-});
+for (const app of ["doc", "team", "pattern", "plan"])
+  test(
+    app + " columns bracket 55em and 67em without page overflow",
+    async ({ page }) => {
+      await open(page, app);
+      for (const root of [16, 20, 24]) {
+        await page
+          .locator("html")
+          .evaluate((el, size) => (el.style.fontSize = size + "px"), root);
+        for (const width of [
+          390,
+          55 * root - 1,
+          55 * root + 1,
+          67 * root - 1,
+          67 * root + 1,
+        ]) {
+          await page.setViewportSize({ width, height: 844 });
+          for (const [region, limit] of [
+            ["list", 55],
+            ["tools", 67],
+          ] as const)
+            await expect(
+              page.locator('[data-region="' + region + '"]:visible'),
+            ).toHaveCount(
+              width > limit * root && !(app === "doc" && region === "tools")
+                ? 1
+                : 0,
+            );
+          expect(
+            await page.evaluate(
+              () => document.documentElement.scrollWidth - innerWidth,
+            ),
+          ).toBe(0);
+        }
+      }
+    },
+  );
 test("system theme, persisted choice and local comparison", async ({
   page,
 }) => {
