@@ -1,4 +1,5 @@
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { lstatSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
 import { compileCss } from "@takazudo/zfb/css";
 import ts from "typescript";
@@ -77,10 +78,14 @@ const compile = async (input) =>
       noDefaultHighlightStyles: true,
     })
   ).css;
-const style = readFileSync(resolve(rootDir, "dist/zudo-ui.css"), "utf8");
+// Release archives omit the generated component imports and standalone CSS.
+execFileSync(process.execPath, ["scripts/styles.mjs"], { cwd: rootDir });
+const style = await compile("src/styles/public.css");
 const tokens = await compile("packages/webui/tokens.css");
+const standalone = resolve(rootDir, "dist/zudo-ui.css");
 if (
-  style !== (await compile("src/styles/public.css")) ||
+  (lstatSync(standalone, { throwIfNoEntry: false }) &&
+    !readFileSync(standalone).equals(Buffer.from(style))) ||
   !style.startsWith(tokens.trimEnd())
 )
   throw Error("Check public CSS inputs and rerun pnpm build:css");

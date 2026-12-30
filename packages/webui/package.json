@@ -8,9 +8,6 @@
     "url": "git+https://github.com/Takazudo/zudo-webui.git",
     "directory": "packages/webui"
   },
-  "publishConfig": {
-    "access": "public"
-  },
   "files": [
     "dist"
   ],

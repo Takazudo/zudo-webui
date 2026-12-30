@@ -8,9 +8,6 @@
     "url": "git+https://github.com/Takazudo/zudo-webui.git",
     "directory": "packages/create-zudo-webui"
   },
-  "publishConfig": {
-    "access": "public"
-  },
   "bin": {
     "create-zudo-webui": "./cli.mjs"
   },

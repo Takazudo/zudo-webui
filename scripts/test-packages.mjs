@@ -36,6 +36,8 @@ const hash = (path) =>
 function pack(folder, name) {
   const source = join(root, "packages", folder);
   const manifest = json(join(source, "package.json"));
+  // The release submitter owns public access and registry settings.
+  assert(!Object.hasOwn(manifest, "publishConfig"));
   const file =
     "takazudo-" + name.split("/")[1] + "-" + manifest.version + ".tgz";
   const tarball = join(temp, file);
@@ -47,7 +49,9 @@ function pack(folder, name) {
   run(temp, "tar", "-xzf", file, "--strip-components=1", "-C", isolated);
   const pkg = json(join(isolated, "package.json"));
   assert.equal(pkg.name, name);
-  assert.equal(pkg.publishConfig.access, "public");
+  assert(!Object.hasOwn(pkg, "publishConfig"));
+  assert.equal(pkg.version, manifest.version);
+  assert.equal(pkg.repository.type, "git");
   assert.equal(
     pkg.repository.url,
     "git+https://github.com/Takazudo/zudo-webui.git",
