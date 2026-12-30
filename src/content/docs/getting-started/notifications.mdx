@@ -1,8 +1,10 @@
 ---
 title: "通知・処理中・エラー"
 description: "通知をどこに出し、何をもって消すか。"
-sidebar_position: 8
+sidebar_position: 5
 ---
+
+保存中と保存失敗を同じ赤で知らせていませんか？ [通知の見本](/components/notice/)で処理の前後を見比べます。
 
 ## 色と文言
 
@@ -33,8 +35,23 @@ sidebar_position: 8
 
 ## 失敗から戻れるようにする
 
-
 - 入力不備は対象欄の近くへ。`aria-invalid` と `aria-describedby` で結び、修正すると解除する。修正が必要な内容を短時間で消える通知だけに置かない。
 - 通常の応答は `role="status"`。すぐに伝える必要がある失敗は `role="alert"`。同じ内容を何度も読み上げない。
 - 再試行は二重送信を防ぎ、処理中、成功または再度失敗へ進む。消した通知と解決した障害を混同しない。未解決なら対象の状態表示を残す。
 - 削除の赤い塗りは、取り消せない操作を確定する場面で使う。対象名と結果を言葉でも示す。通常の「閉じる」「やめる」に赤を使わない。
+
+## アイコンと文字色を対にする
+
+[アイコンの見本](/components/icons/)で形を確認します。下表の色は `--color-zui-` に続く役割名です。左が文字とアイコン、右が背景です。
+
+| 文言 | Rounded の形 | 文字 / 面 |
+| --- | --- | --- |
+| 未読 3 件 | bell | on-unread / unread |
+| 保存しています | refresh | fg / panel |
+| 新しい版があります | info | info / info-bg |
+| 保存しました | check | success / success-bg |
+| 未保存です | alert | warning / warning-bg |
+| 件名を入力してください | error | danger / danger-bg |
+| 週報を削除する | trash | on-destructive / destructive |
+
+[削除の確認](/components/dialog/)では確定ボタンだけに破壊操作の塗りを使います。入力欄の赤い説明文には修正方法を添えます。

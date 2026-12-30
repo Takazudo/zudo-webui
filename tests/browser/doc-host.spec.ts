@@ -418,3 +418,41 @@ for (const repeat of [false, true]) {
     await expect(page.locator("#tree")).not.toBeInViewport();
   });
 }
+
+test("density frame keeps control sizes when prose grows and follows system colors", async ({
+  page,
+}) => {
+  await page.setViewportSize(desktop);
+  await page.goto("/components/density/");
+  const frame = page.frameLocator("iframe").first();
+  const html = frame.locator("html");
+  await expect(html).toHaveAttribute("data-sg-preview-hydrated", "1");
+  for (const colorScheme of ["dark", "light"] as const) {
+    await page.emulateMedia({ colorScheme });
+    await expect(html).toHaveAttribute("data-theme", colorScheme);
+    for (const root of [16, 20, 24]) {
+      await html.evaluate((el, px) => (el.style.fontSize = px + "px"), root);
+      const prose = frame.locator(".zui-prose");
+      const buttons = frame.locator(".zui-action");
+      for (const scale of [1, 1.5]) {
+        await prose.evaluate(
+          (el, scale) =>
+            (el.style.fontSize = scale === 1 ? "" : 1.0625 * scale + "rem"),
+          scale,
+        );
+        await expect(prose).toHaveCSS(
+          "font-size",
+          1.0625 * scale * root + "px",
+        );
+        await expect(buttons.first()).toHaveCSS(
+          "min-height",
+          1.75 * root + "px",
+        );
+        await expect(buttons.last()).toHaveCSS(
+          "min-height",
+          2.25 * root + "px",
+        );
+      }
+    }
+  }
+});

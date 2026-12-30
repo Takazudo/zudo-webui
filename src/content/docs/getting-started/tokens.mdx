@@ -1,0 +1,48 @@
+---
+title: "保存と取消の間隔を決める"
+description: "操作、文章、作図を分け、余白の用途からトークンを選ぶ。"
+sidebar_position: 2
+---
+
+ツリーを compact にしても、記事は prose のまま、返信欄は standard に保つにはどうしますか？ [最初の画面](./index.mdx)のように、密度を変える境界を操作のまとまりに置きます。製品共通の書体と色は共有し、操作は ui、文章は prose、図の座標や倍率は canvas で別々に決めます。
+
+## 保存と取消を並べる
+
+隣り合う操作には `--spacing-zui-ui-item` を使います。最寄りの `data-density` に従って値が決まります。次は密度ごとの値に名前を付けた定義例です。部品は最後の一つの役割だけを読みます。
+
+```css
+:root {
+  --spacing-zui-ui-compact-item: 0.25rem;
+  --spacing-zui-ui-standard-item: 0.375rem;
+}
+[data-density="compact"] {
+  --spacing-zui-ui-item: var(--spacing-zui-ui-compact-item);
+}
+[data-density="standard"] {
+  --spacing-zui-ui-item: var(--spacing-zui-ui-standard-item);
+}
+.reply { display: flex; flex-wrap: wrap; gap: var(--spacing-zui-ui-item); }
+```
+
+基準が 16px なら 4 / 6px、20px なら 5 / 7.5px です。操作群の間は group、端は inset。[寸法表](./layout.mdx)で確認できます。compact の inset と standard の group はどちらも 0.75rem ですが、端だけを広げる変更が群間に及ばないよう名前を分けます。
+
+## 本文まで縮んだら
+
+次の指定では記事まで操作ラベルの 0.875rem を継承します。さらに親の文字を縮めると段落まで小さくなります。
+
+```html
+<section data-density="compact"><article><p>週報です。</p></article></section>
+```
+
+本文に専用の組版を指定し、返信の操作を内側で戻します。
+
+```html
+<section data-density="compact">
+  <article class="zui-prose"><p>週報です。</p></article>
+  <div data-density="standard" class="reply">
+    <button class="zui-action">保存</button><button class="zui-action">取消</button>
+  </div>
+</section>
+```
+
+[密度の見本](/components/density/)で本文の 1.0625rem、行高 1.8、段落間 1em を調べます。本文だけを 150% にしても操作の最小高と図の座標は維持します。色の切り替えは[保存ボタンの配色](./colors.mdx)で扱います。
