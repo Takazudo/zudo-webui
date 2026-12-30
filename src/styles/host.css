@@ -129,6 +129,8 @@ html:root {
 .zd-not-found a.bg-accent {
   color: var(--color-zui-on-primary);
 }
+/* Both initial code views use the selection surface before the editor mounts. */
+.sg-code-panel pre.bg-sg-surface-2.text-sg-muted,
 .sg-workbench-toolbar .bg-sg-surface-2 button.text-sg-muted:enabled {
   color: var(--color-zui-on-selection);
 }
