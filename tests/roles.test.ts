@@ -124,16 +124,22 @@ test("every branch of the base token graph terminates at a declared value", () =
 });
 
 test("legacy palette aliases are separate from the stable, ordered ramps", () => {
-  const scope = readFileSync("src/styles/scopes.css", "utf8");
   const aliases = Array.from(
-    scope.matchAll(/(--palette-zui-[\w-]+): var\((--palette-zui-[\w-]+)\);/g),
+    raw.matchAll(/(--palette-zui-[\w-]+): var\((--palette-zui-[\w-]+)\);/g),
   );
   expect(aliases.length).toBe(46);
   expect(new Set(aliases.map((m) => m[1])).size).toBe(aliases.length);
   expect(aliases.map((m) => m[2]).sort()).toEqual(
     manifest.UI_PALETTE_COLORS.map((c) => c.cssVar).sort(),
   );
-  for (const [, legacy] of aliases) expect(vars.has(legacy)).toBe(false);
+  for (const [, legacy] of aliases) {
+    expect(
+      manifest.UI_COLOR_TOKENS.find((row) => row.cssVar === legacy),
+    ).toMatchObject({ group: "legacy", readonly: true });
+    expect(
+      manifest.UI_PALETTE_COLORS.some((row) => row.cssVar === legacy),
+    ).toBe(false);
+  }
   for (const group of manifest.UI_TOKEN_GROUPS.palette) {
     let prior = 1;
     manifest.UI_PALETTE_COLORS.filter((c) => c.group === group.id).forEach(
