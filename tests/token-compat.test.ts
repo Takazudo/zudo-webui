@@ -86,15 +86,27 @@ function setErrorColors(mode: "light" | "dark") {
   }
 }
 
-test("only the error tone accepts the input-error prop", () => {
+test("NoticeProps supports extension and forwarding through wrappers", () => {
+  interface WithTracking extends NoticeProps {
+    trackingId: string;
+  }
+  expectTypeOf<WithTracking>().toMatchTypeOf<NoticeProps>();
+  type Forwarded = Omit<NoticeProps, "children"> & { children: string };
+  expectTypeOf<Forwarded>().toMatchTypeOf<NoticeProps>();
   expectTypeOf<{
     tone: NoticeProps["tone"];
     children: string;
   }>().toMatchTypeOf<NoticeProps>();
   type Marked = { children: string; "data-zui-notice-kind": "input-error" };
   expectTypeOf<Marked & { tone: "error" }>().toMatchTypeOf<NoticeProps>();
-  expectTypeOf<Marked & { tone: "success" }>().not.toMatchTypeOf<NoticeProps>();
-  expectTypeOf<Marked>().not.toMatchTypeOf<NoticeProps>();
+  expectTypeOf<Marked & { tone: "success" }>().toMatchTypeOf<NoticeProps>();
+  expectTypeOf<
+    Marked & { tone: NoticeProps["tone"] }
+  >().toMatchTypeOf<NoticeProps>();
+  expectTypeOf<Marked>().toMatchTypeOf<NoticeProps>();
+  expectTypeOf<NoticeProps["data-zui-notice-kind"]>().toEqualTypeOf<
+    "input-error" | undefined
+  >();
 });
 
 for (const mode of ["light", "dark"] as const) {
@@ -108,7 +120,7 @@ for (const mode of ["light", "dark"] as const) {
   ] as const)(mode + " Notice ignores input-error for tone %s", (tone) => {
     const marker = "data-zui-notice-kind";
     const role = tones[tone ?? "default"];
-    // Untyped callers can supply conflicting props.
+    // A wrapper may forward the marker while the tone changes.
     mount(
       mode,
       h(Notice, { id: "result", tone, [marker]: "input-error" }, "通知"),
