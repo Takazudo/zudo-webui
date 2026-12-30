@@ -14,9 +14,9 @@
   height: fit-content;
   max-width: 100%;
   max-height: 100dvh;
-  border-radius: 0;
+  border-radius: var(--radius-zui-surface);
   overflow: hidden;
-  border: 1px solid var(--color-zui-field-border);
+  border: var(--size-zui-hairline) solid var(--color-zui-field-border);
   background: var(--color-zui-bg);
   color: var(--color-zui-fg);
   font: 400 var(--text-zui-ui-label)/1.5 var(--font-zui-sans);
@@ -38,11 +38,11 @@
   gap: var(--spacing-zui-ui-group);
   align-items: center;
   flex: none;
-  padding: var(--spacing-zui-ui-item);
+  padding: var(--spacing-zui-ui-item) var(--spacing-zui-ui-inset);
   background: var(--color-zui-panel);
 }
 .zui-dialog > header {
-  border-bottom: 1px solid var(--color-zui-border);
+  border-bottom: var(--size-zui-hairline) solid var(--color-zui-border);
 }
 .zui-dialog > header h2 {
   margin: 0;
@@ -117,5 +117,5 @@
   padding: var(--spacing-zui-ui-inset);
   color: var(--color-zui-fg);
   background: var(--color-zui-panel);
-  border: 1px solid var(--color-zui-field-border);
+  border: var(--size-zui-hairline) solid var(--color-zui-field-border);
 }

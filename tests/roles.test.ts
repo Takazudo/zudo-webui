@@ -104,3 +104,47 @@ test("portal reads theme and density independently, tracks changes and restores 
   expect(target.dataset.density).toBeUndefined();
   expect(target.dataset.theme).toBe("light");
 });
+
+test("every branch of the base token graph terminates at a declared value", () => {
+  function visit(name: string, path: string[]) {
+    if (path.includes(name))
+      throw Error("cycle: " + [...path, name].join(" → "));
+    const value = vars.get(name);
+    if (!value) throw Error("unknown: " + name);
+    for (const [, next] of value.matchAll(/var\((--[\w-]+)/g)) {
+      visit(next, [...path, name]);
+    }
+  }
+  for (const name of names) visit(name, []);
+  for (const row of manifest.UI_TOKEN_VARIANTS) {
+    for (const [, next] of row.value.matchAll(/var\((--[\w-]+)/g)) {
+      visit(next, [row.cssVar]);
+    }
+  }
+});
+
+test("legacy palette aliases are separate from the stable, ordered ramps", () => {
+  const scope = readFileSync("src/styles/scopes.css", "utf8");
+  const aliases = Array.from(
+    scope.matchAll(/(--palette-zui-[\w-]+): var\((--palette-zui-[\w-]+)\);/g),
+  );
+  expect(aliases.length).toBe(46);
+  expect(new Set(aliases.map((m) => m[1])).size).toBe(aliases.length);
+  expect(aliases.map((m) => m[2]).sort()).toEqual(
+    manifest.UI_PALETTE_COLORS.map((c) => c.cssVar).sort(),
+  );
+  for (const [, legacy] of aliases) expect(vars.has(legacy)).toBe(false);
+  for (const group of manifest.UI_TOKEN_GROUPS.palette) {
+    let prior = 1;
+    manifest.UI_PALETTE_COLORS.filter((c) => c.group === group.id).forEach(
+      (c, i) => {
+        expect(c.cssVar).toBe("--palette-" + group.id + "-" + i);
+        const current = luminance(c.value);
+        expect(current).toBeLessThanOrEqual(prior);
+        prior = current;
+      },
+    );
+  }
+  expect(vars.get("--palette-zui-brand-4")).toBe("#895629");
+  expect(vars.get("--palette-zui-brand-3")).toBe("#ae8556");
+});

@@ -1,194 +1,273 @@
-/* Default values. Scoped declarations live in scopes.css. */
+/* Stable steps, light to dark. Equal swatches may be edited independently. */
 :root {
-  --palette-zui-paper-light: #f6f5f2;
-  --palette-zui-paper-dark: #262524;
-  --palette-zui-panel-light: #f1f0ed;
-  --palette-zui-panel-dark: #232221;
-  --palette-zui-ink-light: #43413e;
-  --palette-zui-ink-dark: #d1cfca;
-  --palette-zui-grey-light: #696662;
-  --palette-zui-grey-dark: #aaa8a4;
-  --palette-zui-line-light: #dedcd8;
-  --palette-zui-line-dark: #3e3c39;
-  --palette-zui-orange-light: #895629;
-  --palette-zui-orange-dark: #ae8556;
-  --palette-zui-orange-ink-light: #7a4c24;
-  --palette-zui-orange-ink-dark: #d69a66;
-  --palette-zui-orange-over-light: #71451e;
-  --palette-zui-orange-over-dark: #d69a66;
-  --palette-zui-orange-wash-light: #eee1cf;
-  --palette-zui-orange-wash-dark: #3b3630;
-  --palette-zui-on-fill-light: #fffaf5;
-  --palette-zui-on-fill-dark: #1c1c1c;
-  --palette-zui-edge-light: #7c7b78;
-  --palette-zui-edge-dark: #9a9995;
-  --palette-zui-grey-tint-light: #eae9e6;
-  --palette-zui-grey-tint-dark: #31302f;
-  --palette-zui-grey-press-light: #e2e1de;
-  --palette-zui-grey-press-dark: #393836;
-  --palette-zui-on-red-light: #fffaf5;
-  --palette-zui-on-red-dark: #231716;
-  --palette-zui-red-over-light: #80332f;
-  --palette-zui-red-over-dark: #f9b8b0;
-  --palette-zui-blue-light: #3d607e;
-  --palette-zui-blue-dark: #9ebfdb;
-  --palette-zui-blue-tint-light: #e6eef4;
-  --palette-zui-blue-tint-dark: #233441;
-  --palette-zui-green-light: #32674c;
-  --palette-zui-green-dark: #9ac7a9;
-  --palette-zui-green-tint-light: #e4efe6;
-  --palette-zui-green-tint-dark: #233b30;
-  --palette-zui-gold-light: #695511;
-  --palette-zui-gold-dark: #e1c66b;
-  --palette-zui-gold-tint-light: #f6eecf;
-  --palette-zui-gold-tint-dark: #3d351e;
-  --palette-zui-red-light: #993f3d;
-  --palette-zui-red-dark: #efa19b;
-  --palette-zui-red-tint-light: #f8e6e3;
-  --palette-zui-red-tint-dark: #452d2c;
+  --palette-zui-neutral-0: #fffaf5;
+  --palette-zui-neutral-1: #f6f5f2;
+  --palette-zui-neutral-2: #f1f0ed;
+  --palette-zui-neutral-3: #eae9e6;
+  --palette-zui-neutral-4: #e2e1de;
+  --palette-zui-neutral-5: #dedcd8;
+  --palette-zui-neutral-6: #d1cfca;
+  --palette-zui-neutral-7: #aaa8a4;
+  --palette-zui-neutral-8: #9a9995;
+  --palette-zui-neutral-9: #7c7b78;
+  --palette-zui-neutral-10: #696662;
+  --palette-zui-neutral-11: #43413e;
+  --palette-zui-neutral-12: #3e3c39;
+  --palette-zui-neutral-13: #393836;
+  --palette-zui-neutral-14: #31302f;
+  --palette-zui-neutral-15: #262524;
+  --palette-zui-neutral-16: #232221;
+  --palette-zui-neutral-17: #1c1c1c;
+
+  --palette-zui-brand-0: #eee1cf;
+  --palette-zui-brand-1: #d69a66;
+  --palette-zui-brand-2: #d69a66;
+  --palette-zui-brand-3: #ae8556;
+  --palette-zui-brand-4: #895629;
+  --palette-zui-brand-5: #7a4c24;
+  --palette-zui-brand-6: #71451e;
+  --palette-zui-brand-7: #3b3630;
+
+  --palette-zui-blue-0: #e6eef4;
+  --palette-zui-blue-1: #9ebfdb;
+  --palette-zui-blue-2: #3d607e;
+  --palette-zui-blue-3: #233441;
+
+  --palette-zui-green-0: #e4efe6;
+  --palette-zui-green-1: #9ac7a9;
+  --palette-zui-green-2: #32674c;
+  --palette-zui-green-3: #233b30;
+
+  --palette-zui-gold-0: #f6eecf;
+  --palette-zui-gold-1: #e1c66b;
+  --palette-zui-gold-2: #695511;
+  --palette-zui-gold-3: #3d351e;
+
+  --palette-zui-red-0: #fffaf5;
+  --palette-zui-red-1: #f8e6e3;
+  --palette-zui-red-2: #f9b8b0;
+  --palette-zui-red-3: #efa19b;
+  --palette-zui-red-4: #993f3d;
+  --palette-zui-red-5: #80332f;
+  --palette-zui-red-6: #452d2c;
+  --palette-zui-red-7: #231716;
+
+  /* Each side is independently selectable in the semantic color editor. */
+  --color-zui-bg-light: var(--palette-zui-neutral-1);
+  --color-zui-bg-dark: var(--palette-zui-neutral-15);
   --color-zui-bg: light-dark(
-    var(--palette-zui-paper-light),
-    var(--palette-zui-paper-dark)
+    var(--color-zui-bg-light),
+    var(--color-zui-bg-dark)
   );
+  --color-zui-panel-light: var(--palette-zui-neutral-2);
+  --color-zui-panel-dark: var(--palette-zui-neutral-16);
   --color-zui-panel: light-dark(
-    var(--palette-zui-panel-light),
-    var(--palette-zui-panel-dark)
+    var(--color-zui-panel-light),
+    var(--color-zui-panel-dark)
   );
+  --color-zui-fg-light: var(--palette-zui-neutral-11);
+  --color-zui-fg-dark: var(--palette-zui-neutral-6);
   --color-zui-fg: light-dark(
-    var(--palette-zui-ink-light),
-    var(--palette-zui-ink-dark)
+    var(--color-zui-fg-light),
+    var(--color-zui-fg-dark)
   );
+  --color-zui-muted-light: var(--palette-zui-neutral-10);
+  --color-zui-muted-dark: var(--palette-zui-neutral-7);
   --color-zui-muted: light-dark(
-    var(--palette-zui-grey-light),
-    var(--palette-zui-grey-dark)
+    var(--color-zui-muted-light),
+    var(--color-zui-muted-dark)
   );
+  --color-zui-border-light: var(--palette-zui-neutral-5);
+  --color-zui-border-dark: var(--palette-zui-neutral-12);
   --color-zui-border: light-dark(
-    var(--palette-zui-line-light),
-    var(--palette-zui-line-dark)
+    var(--color-zui-border-light),
+    var(--color-zui-border-dark)
   );
+  --color-zui-field-border-light: var(--palette-zui-neutral-9);
+  --color-zui-field-border-dark: var(--palette-zui-neutral-8);
   --color-zui-field-border: light-dark(
-    var(--palette-zui-edge-light),
-    var(--palette-zui-edge-dark)
+    var(--color-zui-field-border-light),
+    var(--color-zui-field-border-dark)
   );
+  --color-zui-hover-light: var(--palette-zui-neutral-3);
+  --color-zui-hover-dark: var(--palette-zui-neutral-14);
   --color-zui-hover: light-dark(
-    var(--palette-zui-grey-tint-light),
-    var(--palette-zui-grey-tint-dark)
+    var(--color-zui-hover-light),
+    var(--color-zui-hover-dark)
   );
+  --color-zui-pressed-light: var(--palette-zui-neutral-4);
+  --color-zui-pressed-dark: var(--palette-zui-neutral-13);
   --color-zui-pressed: light-dark(
-    var(--palette-zui-grey-press-light),
-    var(--palette-zui-grey-press-dark)
+    var(--color-zui-pressed-light),
+    var(--color-zui-pressed-dark)
   );
+  --color-zui-disabled-light: var(--palette-zui-neutral-10);
+  --color-zui-disabled-dark: var(--palette-zui-neutral-7);
   --color-zui-disabled: light-dark(
-    var(--palette-zui-grey-light),
-    var(--palette-zui-grey-dark)
+    var(--color-zui-disabled-light),
+    var(--color-zui-disabled-dark)
   );
+  --color-zui-disabled-bg-light: var(--palette-zui-neutral-2);
+  --color-zui-disabled-bg-dark: var(--palette-zui-neutral-16);
   --color-zui-disabled-bg: light-dark(
-    var(--palette-zui-panel-light),
-    var(--palette-zui-panel-dark)
+    var(--color-zui-disabled-bg-light),
+    var(--color-zui-disabled-bg-dark)
   );
+  --color-zui-primary-light: var(--palette-zui-brand-4);
+  --color-zui-primary-dark: var(--palette-zui-brand-3);
   --color-zui-primary: light-dark(
-    var(--palette-zui-orange-light),
-    var(--palette-zui-orange-dark)
+    var(--color-zui-primary-light),
+    var(--color-zui-primary-dark)
   );
+  --color-zui-on-primary-light: var(--palette-zui-neutral-0);
+  --color-zui-on-primary-dark: var(--palette-zui-neutral-17);
   --color-zui-on-primary: light-dark(
-    var(--palette-zui-on-fill-light),
-    var(--palette-zui-on-fill-dark)
+    var(--color-zui-on-primary-light),
+    var(--color-zui-on-primary-dark)
   );
+  --color-zui-primary-hover-light: var(--palette-zui-brand-6);
+  --color-zui-primary-hover-dark: var(--palette-zui-brand-2);
   --color-zui-primary-hover: light-dark(
-    var(--palette-zui-orange-over-light),
-    var(--palette-zui-orange-over-dark)
+    var(--color-zui-primary-hover-light),
+    var(--color-zui-primary-hover-dark)
   );
+  --color-zui-selection-light: var(--palette-zui-brand-0);
+  --color-zui-selection-dark: var(--palette-zui-brand-7);
   --color-zui-selection: light-dark(
-    var(--palette-zui-orange-wash-light),
-    var(--palette-zui-orange-wash-dark)
+    var(--color-zui-selection-light),
+    var(--color-zui-selection-dark)
   );
+  --color-zui-on-selection-light: var(--palette-zui-neutral-11);
+  --color-zui-on-selection-dark: var(--palette-zui-neutral-6);
   --color-zui-on-selection: light-dark(
-    var(--palette-zui-ink-light),
-    var(--palette-zui-ink-dark)
+    var(--color-zui-on-selection-light),
+    var(--color-zui-on-selection-dark)
   );
+  --color-zui-focus-light: var(--palette-zui-brand-5);
+  --color-zui-focus-dark: var(--palette-zui-brand-1);
   --color-zui-focus: light-dark(
-    var(--palette-zui-orange-ink-light),
-    var(--palette-zui-orange-ink-dark)
+    var(--color-zui-focus-light),
+    var(--color-zui-focus-dark)
   );
+  --color-zui-link-light: var(--palette-zui-brand-5);
+  --color-zui-link-dark: var(--palette-zui-brand-1);
   --color-zui-link: light-dark(
-    var(--palette-zui-orange-ink-light),
-    var(--palette-zui-orange-ink-dark)
+    var(--color-zui-link-light),
+    var(--color-zui-link-dark)
   );
+  --color-zui-unread-light: var(--palette-zui-brand-4);
+  --color-zui-unread-dark: var(--palette-zui-brand-3);
   --color-zui-unread: light-dark(
-    var(--palette-zui-orange-light),
-    var(--palette-zui-orange-dark)
+    var(--color-zui-unread-light),
+    var(--color-zui-unread-dark)
   );
+  --color-zui-on-unread-light: var(--palette-zui-neutral-0);
+  --color-zui-on-unread-dark: var(--palette-zui-neutral-17);
   --color-zui-on-unread: light-dark(
-    var(--palette-zui-on-fill-light),
-    var(--palette-zui-on-fill-dark)
+    var(--color-zui-on-unread-light),
+    var(--color-zui-on-unread-dark)
   );
+  --color-zui-neutral-light: var(--palette-zui-neutral-11);
+  --color-zui-neutral-dark: var(--palette-zui-neutral-6);
   --color-zui-neutral: light-dark(
-    var(--palette-zui-ink-light),
-    var(--palette-zui-ink-dark)
+    var(--color-zui-neutral-light),
+    var(--color-zui-neutral-dark)
   );
+  --color-zui-neutral-bg-light: var(--palette-zui-neutral-2);
+  --color-zui-neutral-bg-dark: var(--palette-zui-neutral-16);
   --color-zui-neutral-bg: light-dark(
-    var(--palette-zui-panel-light),
-    var(--palette-zui-panel-dark)
+    var(--color-zui-neutral-bg-light),
+    var(--color-zui-neutral-bg-dark)
   );
+  --color-zui-progress-light: var(--palette-zui-neutral-11);
+  --color-zui-progress-dark: var(--palette-zui-neutral-6);
   --color-zui-progress: light-dark(
-    var(--palette-zui-ink-light),
-    var(--palette-zui-ink-dark)
+    var(--color-zui-progress-light),
+    var(--color-zui-progress-dark)
   );
+  --color-zui-progress-bg-light: var(--palette-zui-neutral-2);
+  --color-zui-progress-bg-dark: var(--palette-zui-neutral-16);
   --color-zui-progress-bg: light-dark(
-    var(--palette-zui-panel-light),
-    var(--palette-zui-panel-dark)
+    var(--color-zui-progress-bg-light),
+    var(--color-zui-progress-bg-dark)
   );
+  --color-zui-info-light: var(--palette-zui-blue-2);
+  --color-zui-info-dark: var(--palette-zui-blue-1);
   --color-zui-info: light-dark(
-    var(--palette-zui-blue-light),
-    var(--palette-zui-blue-dark)
+    var(--color-zui-info-light),
+    var(--color-zui-info-dark)
   );
+  --color-zui-info-bg-light: var(--palette-zui-blue-0);
+  --color-zui-info-bg-dark: var(--palette-zui-blue-3);
   --color-zui-info-bg: light-dark(
-    var(--palette-zui-blue-tint-light),
-    var(--palette-zui-blue-tint-dark)
+    var(--color-zui-info-bg-light),
+    var(--color-zui-info-bg-dark)
   );
+  --color-zui-success-light: var(--palette-zui-green-2);
+  --color-zui-success-dark: var(--palette-zui-green-1);
   --color-zui-success: light-dark(
-    var(--palette-zui-green-light),
-    var(--palette-zui-green-dark)
+    var(--color-zui-success-light),
+    var(--color-zui-success-dark)
   );
+  --color-zui-success-bg-light: var(--palette-zui-green-0);
+  --color-zui-success-bg-dark: var(--palette-zui-green-3);
   --color-zui-success-bg: light-dark(
-    var(--palette-zui-green-tint-light),
-    var(--palette-zui-green-tint-dark)
+    var(--color-zui-success-bg-light),
+    var(--color-zui-success-bg-dark)
   );
+  --color-zui-warning-light: var(--palette-zui-gold-2);
+  --color-zui-warning-dark: var(--palette-zui-gold-1);
   --color-zui-warning: light-dark(
-    var(--palette-zui-gold-light),
-    var(--palette-zui-gold-dark)
+    var(--color-zui-warning-light),
+    var(--color-zui-warning-dark)
   );
+  --color-zui-warning-bg-light: var(--palette-zui-gold-0);
+  --color-zui-warning-bg-dark: var(--palette-zui-gold-3);
   --color-zui-warning-bg: light-dark(
-    var(--palette-zui-gold-tint-light),
-    var(--palette-zui-gold-tint-dark)
+    var(--color-zui-warning-bg-light),
+    var(--color-zui-warning-bg-dark)
   );
+  --color-zui-danger-light: var(--palette-zui-red-4);
+  --color-zui-danger-dark: var(--palette-zui-red-3);
   --color-zui-danger: light-dark(
-    var(--palette-zui-red-light),
-    var(--palette-zui-red-dark)
+    var(--color-zui-danger-light),
+    var(--color-zui-danger-dark)
   );
+  --color-zui-danger-bg-light: var(--palette-zui-red-1);
+  --color-zui-danger-bg-dark: var(--palette-zui-red-6);
   --color-zui-danger-bg: light-dark(
-    var(--palette-zui-red-tint-light),
-    var(--palette-zui-red-tint-dark)
+    var(--color-zui-danger-bg-light),
+    var(--color-zui-danger-bg-dark)
   );
+  --color-zui-error-light: var(--palette-zui-red-4);
+  --color-zui-error-dark: var(--palette-zui-red-3);
   --color-zui-error: light-dark(
-    var(--palette-zui-red-light),
-    var(--palette-zui-red-dark)
+    var(--color-zui-error-light),
+    var(--color-zui-error-dark)
   );
+  --color-zui-error-bg-light: var(--palette-zui-red-1);
+  --color-zui-error-bg-dark: var(--palette-zui-red-6);
   --color-zui-error-bg: light-dark(
-    var(--palette-zui-red-tint-light),
-    var(--palette-zui-red-tint-dark)
+    var(--color-zui-error-bg-light),
+    var(--color-zui-error-bg-dark)
   );
+  --color-zui-destructive-light: var(--palette-zui-red-4);
+  --color-zui-destructive-dark: var(--palette-zui-red-3);
   --color-zui-destructive: light-dark(
-    var(--palette-zui-red-light),
-    var(--palette-zui-red-dark)
+    var(--color-zui-destructive-light),
+    var(--color-zui-destructive-dark)
   );
+  --color-zui-on-destructive-light: var(--palette-zui-red-0);
+  --color-zui-on-destructive-dark: var(--palette-zui-red-7);
   --color-zui-on-destructive: light-dark(
-    var(--palette-zui-on-red-light),
-    var(--palette-zui-on-red-dark)
+    var(--color-zui-on-destructive-light),
+    var(--color-zui-on-destructive-dark)
   );
+  --color-zui-destructive-hover-light: var(--palette-zui-red-5);
+  --color-zui-destructive-hover-dark: var(--palette-zui-red-2);
   --color-zui-destructive-hover: light-dark(
-    var(--palette-zui-red-over-light),
-    var(--palette-zui-red-over-dark)
+    var(--color-zui-destructive-hover-light),
+    var(--color-zui-destructive-hover-dark)
   );
   --color-zui-document: var(--color-zui-bg);
   --color-zui-canvas: var(--color-zui-panel);
@@ -206,14 +285,31 @@
   --text-zui-prose-body: 1.0625rem;
   --leading-zui-prose-body: 1.8;
   --spacing-zui-prose-paragraph: 1em;
+  --text-zui-prose-heading: 1.38em;
+  --size-zui-prose-inset: 1rem;
+  --size-zui-prose-measure: 40em;
   --size-zui-canvas-unit: 16px;
   --size-zui-hairline: 1px;
   --radius-zui-surface: 0;
   --radius-zui-action: 4px;
-  --size-zui-ui-control: 2.25rem;
-  --size-zui-ui-row: 2.5rem;
-  --spacing-zui-ui-item: 0.375rem;
-  --spacing-zui-ui-group: 0.75rem;
-  --spacing-zui-ui-inset: 1rem;
+
+  --spacing-zui-ui-compact-item: 0.25rem;
+  --spacing-zui-ui-compact-group: 0.5rem;
+  --spacing-zui-ui-compact-inset: 0.75rem;
+  --size-zui-ui-compact-control: 1.75rem;
+  --size-zui-ui-compact-row: 2rem;
+
+  --spacing-zui-ui-standard-item: 0.375rem;
+  --spacing-zui-ui-standard-group: 0.75rem;
+  --spacing-zui-ui-standard-inset: 1rem;
+  --size-zui-ui-standard-control: 2.25rem;
+  --size-zui-ui-standard-row: 2.5rem;
+
+  /* UI roles are rebound at the nearest density boundary. */
+  --size-zui-ui-control: var(--size-zui-ui-standard-control);
+  --size-zui-ui-row: var(--size-zui-ui-standard-row);
+  --spacing-zui-ui-item: var(--spacing-zui-ui-standard-item);
+  --spacing-zui-ui-group: var(--spacing-zui-ui-standard-group);
+  --spacing-zui-ui-inset: var(--spacing-zui-ui-standard-inset);
   --size-zui-ui-touch: 0rem;
 }

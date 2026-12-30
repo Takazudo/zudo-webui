@@ -9,10 +9,11 @@
   max-inline-size: 100%;
   min-inline-size: max(var(--size-zui-ui-control), var(--size-zui-ui-touch));
   min-block-size: max(var(--size-zui-ui-control), var(--size-zui-ui-touch));
-  border: 1px solid transparent;
+  border: var(--size-zui-hairline) solid transparent;
   border-radius: var(--radius-zui-action);
   text-decoration: none;
-  background: var(--color-zui-primary);
+  --_button-fill: var(--color-zui-primary);
+  background: var(--_button-fill);
   color: var(--color-zui-on-primary);
   cursor: pointer;
   overflow-wrap: anywhere;
@@ -63,5 +64,5 @@ a.zui-button[data-tone="secondary"]:hover {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: var(--spacing-zui-ui-group);
+  gap: var(--spacing-zui-ui-item);
 }
