@@ -3,10 +3,13 @@ import { load } from "cheerio";
 import { test, expect } from "@playwright/test";
 import { readdirSync, readFileSync } from "node:fs";
 
-for (const file of readdirSync("src/content/docs", {
+const chapters = readdirSync("src/content/docs", {
   recursive: true,
   encoding: "utf8",
-}).filter((f) => f.endsWith(".mdx"))) {
+}).filter((f) => f.endsWith(".mdx"));
+if (!chapters.length) throw new Error("No MDX chapters under src/content/docs");
+
+for (const file of chapters) {
   const source = readFileSync("src/content/docs/" + file, "utf8");
   const title = source.match(/^title: "(.+)"$/m)![1];
   test(file, async ({ page, context }) => {
@@ -129,10 +132,7 @@ test("without JavaScript all chapters retain their heading and working internal 
     baseURL,
   });
   const page = await context.newPage();
-  for (const file of readdirSync("src/content/docs", {
-    recursive: true,
-    encoding: "utf8",
-  }).filter((f) => f.endsWith(".mdx"))) {
+  for (const file of chapters) {
     const url = "/docs/" + file.replace(/(?:\/index)?\.mdx$/, "/");
     await page.goto(url);
     await expect(page.locator("article h1").first()).toBeVisible();
@@ -192,4 +192,74 @@ test("token dashboards precede declarations in DOM and on screen", async ({
     .getByRole("button", { name: "Open component tokens panel" })
     .click();
   await expect(page.getByRole("tabpanel", { name: "Color" })).toBeVisible();
+});
+
+// Inspect SSR and its linked stylesheet before the editors replace the two pre
+// elements. This test runs after build and does not need a browser fixture.
+test("SG initial Source and Live CSS contrast", () => {
+  const selector = ".sg-code-panel pre.bg-sg-surface-2.text-sg-muted";
+  const sheets = new Set<string>();
+  for (const slug of [
+    "button",
+    "density",
+    "dialog",
+    "icons",
+    "motion",
+    "notice",
+    "tree",
+  ]) {
+    const $ = load(readFileSync(`dist/components/${slug}/index.html`));
+    for (const panel of [".sg-code-source", ".sg-code-live-css"]) {
+      const code = $(panel).find("pre");
+      expect(code.length, slug + panel).toBe(1);
+      expect(code.is(selector), slug + panel).toBe(true);
+    }
+    const href = $('link[rel="stylesheet"][href^="/assets/styles-"]').attr(
+      "href",
+    );
+    if (!href) throw Error("Missing built stylesheet for " + slug);
+    sheets.add(href);
+  }
+  for (const href of sheets) {
+    const css = readFileSync("dist" + href, "utf8");
+    const rules = Array.from(css.matchAll(/([^{}]+)\{([^{}]+)\}/g));
+    function property(selector: string, key: string) {
+      const rule = rules.findLast(([, selectors]) =>
+        selectors.split(",").some((s) => s.trim() === selector),
+      );
+      return rule?.[2].match(
+        new RegExp("(?:^|;)\\s*" + key + ":\\s*([^;]+)"),
+      )?.[1];
+    }
+    expect(property(selector, "color")).toBe("var(--color-zui-on-selection)");
+    expect(property(".bg-sg-surface-2", "background-color")).toBe(
+      "var(--zw-color-sg-surface-2)",
+    );
+    const vars = new Map(
+      Array.from(css.matchAll(/(--[\w-]+):\s*([^;{}]+);/g), (m) => [
+        m[1],
+        m[2].trim(),
+      ]),
+    );
+    expect(vars.get("--zw-color-sg-surface-2")).toBe("var(--sg-surface-2)");
+    expect(vars.get("--sg-surface-2")).toBe("var(--color-zui-selection)");
+    for (const theme of ["light", "dark"]) {
+      function luminance(name: string) {
+        const value = vars.get(name) ?? "";
+        const refs = [...value.matchAll(/var\((--[\w-]+)\)/g)];
+        const hex = vars.get(refs[theme === "light" ? 0 : 1]?.[1]) ?? "";
+        expect(hex, name + " " + theme).toMatch(/^#[a-f0-9]{6}$/i);
+        const [r, g, b] = [1, 3, 5]
+          .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+          .map((c) =>
+            c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4,
+          );
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      }
+      const [low, high] = ["--color-zui-on-selection", "--color-zui-selection"]
+        .map(luminance)
+        .sort((a, b) => a - b);
+      expect((high + 0.05) / (low + 0.05), theme).toBeGreaterThanOrEqual(4.5);
+    }
+  }
 });
