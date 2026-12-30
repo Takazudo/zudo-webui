@@ -1,10 +1,11 @@
 import { readFileSync } from "node:fs";
 import { afterEach, expect, test, vi } from "vitest";
-import { h } from "@takazudo/zfb/zudo-react";
+import { h, Show, signal, type Child } from "@takazudo/zfb/zudo-react";
 import {
   renderClient,
   type ClientTest,
 } from "@takazudo/zfb/zudo-react/testing";
+import { Notice } from "../ui/notice";
 import { States, Retry } from "../ui/notice/notice.stories";
 import { deserialize, SCHEMA_V3 } from "@takazudo/zdtp";
 import { createPreviewTokenPanelConfig } from "@takazudo/zudo-sg/token-tweak";
@@ -31,7 +32,7 @@ const tones = {
 };
 
 let rendered: ClientTest;
-function mount(mode: "light" | "dark") {
+function mount(mode: "light" | "dark", extra?: Child) {
   // happy-dom has no light-dark() implementation. Only choose a side here.
   // Resolve all var() chains and selectors through the DOM's CSS engine.
   style.textContent = css.replace(
@@ -48,6 +49,7 @@ function mount(mode: "light" | "dark") {
           States.render(),
           Retry.render(),
           h("a", { class: "zui-action" }),
+          extra,
         ),
       null,
     ),
@@ -68,7 +70,89 @@ const colors = (selector: string) => [
   computed(selector).backgroundColor,
 ];
 
+const validation = ["#112233", "#e1e2e3"];
+const failure = ["#aabbcc", "#121314"];
+function setErrorColors(mode: "light" | "dark") {
+  for (const [role, [fg, bg]] of Object.entries({
+    error: validation,
+    danger: failure,
+  })) {
+    root.setProperty(`--color-zui-${role}-${mode}`, fg);
+    root.setProperty(`--color-zui-${role}-bg-${mode}`, bg);
+  }
+}
+
 for (const mode of ["light", "dark"] as const) {
+  test(
+    mode +
+      " Notice forwards only the input-error marker and clears it on rerender",
+    async () => {
+      const invalid = signal(false);
+      const marker = "data-zui-notice-kind";
+      const props = { id: "feedback", tone: "error", urgent: true };
+      mount(mode, [
+        h(Show, {
+          when: invalid,
+          children: () =>
+            h(
+              Notice,
+              { ...props, [marker]: "input-error", "data-extra": "ignored" },
+              "整数を入力してください",
+            ),
+          fallback: () => h(Notice, props, "通信に失敗しました"),
+        }),
+        h(
+          Notice,
+          { id: "unknown", tone: "error", [marker]: "unknown" },
+          "保存に失敗しました",
+        ),
+      ]);
+      setErrorColors(mode);
+      expect(
+        rendered.host.querySelector("#unknown")!.hasAttribute(marker),
+      ).toBe(false);
+      expect(colors("#unknown")).toEqual(failure);
+      for (const showError of [false, true, false, true]) {
+        invalid.value = showError;
+        await rendered.flush();
+        const notices = rendered.host.querySelectorAll("#feedback.zui-notice");
+        expect(notices).toHaveLength(1);
+        expect(notices[0].getAttribute(marker)).toBe(
+          showError ? "input-error" : null,
+        );
+        expect(notices[0].hasAttribute("data-extra")).toBe(false);
+        expect(colors("#feedback")).toEqual(showError ? validation : failure);
+      }
+      expect(rendered.diagnostics).toEqual([]);
+    },
+  );
+
+  test(mode + " input errors opt in independently of form layout", () => {
+    mount(mode);
+    setErrorColors(mode);
+    rendered.host.insertAdjacentHTML(
+      "beforeend",
+      `<section>
+        <label>コメント<textarea aria-invalid="true" aria-describedby="comment-error"></textarea></label>
+        <button>追加</button>
+        <div id="comment-error" class="zui-notice" data-tone="error" data-zui-notice-kind="input-error">コメントを入力してください</div>
+        <label>シード<input value="abc" aria-invalid="true" aria-describedby="seed-error"></label>
+        <div id="seed-error" class="zui-notice" data-tone="error" data-zui-notice-kind="input-error">整数を入力してください</div>
+        <div id="request-error" class="zui-notice" data-tone="error">通信に失敗しました</div>
+      </section>`,
+    );
+    expect.soft(colors("#comment-error")).toEqual(validation);
+    expect.soft(colors("#seed-error")).toEqual(validation);
+    expect(colors("#request-error")).toEqual(failure);
+
+    // Reusing a notice for a request failure must not retain the field colors.
+    rendered.host
+      .querySelector("#comment-error")!
+      .removeAttribute("data-zui-notice-kind");
+    expect(colors("#comment-error")).toEqual(failure);
+    expect(colors("#seed-error")).toEqual(validation);
+  });
+
   test(
     mode + " semantic edits distinguish all notice tones and field validation",
     async () => {
