@@ -139,6 +139,60 @@ test("Doc keeps drafts by page through failure and retry", async ({ page }) => {
   await button(page, "分割").click();
   await expect(page.locator(".ex-preview:visible")).toHaveCount(2);
 });
+test("fields and list rows stay square while actions retain their radius", async ({
+  page,
+}) => {
+  await open(page, "doc");
+  await expect(page.getByLabel("Markdown 本文").first()).toHaveCSS(
+    "border-radius",
+    "0px",
+  );
+  await expect(button(page, "編集")).toHaveCSS("border-radius", "4px");
+  await open(page, "team");
+  await expect(page.getByRole("searchbox")).toHaveCSS("border-radius", "0px");
+  await expect(button(page, "書くときと読むときの余白")).toHaveCSS(
+    "border-radius",
+    "0px",
+  );
+  await expect(button(page, "記事を保存")).toHaveCSS("border-radius", "4px");
+});
+
+test("added comments follow prose scale while replies retain standard density", async ({
+  page,
+}) => {
+  await open(page, "team");
+  await page.getByLabel("コメントを書く").first().fill("録音を聴きました。");
+  await button(page, "追加").click();
+  const comments = page.locator(".ex-comments:visible > p");
+  await expect(comments).toHaveCount(2);
+  for (const [scale, size] of [
+    ["100", "17px"],
+    ["150", "25.5px"],
+  ]) {
+    await page.getByRole("combobox", { name: "本文" }).selectOption(scale);
+    for (const mode of ["standard", "compact"]) {
+      await density(page).selectOption(mode);
+      for (const paragraph of [
+        comments.first(),
+        comments.last(),
+        page.locator("article:visible > p + p").first(),
+      ]) {
+        await expect(paragraph).toHaveCSS("font-size", size);
+        await expect(paragraph).toHaveCSS("margin-block-start", size);
+      }
+      await expect(page.locator(".ex-reply:visible")).toHaveCSS(
+        "margin-block-start",
+        "12px",
+      );
+      await expect(button(page, "追加")).toHaveCSS("height", "36px");
+      await expect(button(page, "記事を保存")).toHaveCSS(
+        "height",
+        mode === "compact" ? "28px" : "36px",
+      );
+    }
+  }
+});
+
 test("Team comments, validation, bookmarks and empty filter", async ({
   page,
 }) => {

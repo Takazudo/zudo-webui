@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { styles } from "../src/examples/styles";
 import { test, expect } from "vitest";
 import { artwork, motifs, palettes } from "../src/examples/art";
 import {
@@ -48,5 +50,50 @@ test("each selectable section and page has its own draft source", () => {
     const [title, body] = documentsById[Number(row.id)];
     expect(title).toBe(row.label);
     expect(body.trim()).not.toBe("");
+  }
+});
+
+test("product fields and rows stay square, comments keep prose spacing beside standard replies", () => {
+  const style = document.createElement("style");
+  style.textContent =
+    [
+      "src/styles/ui-tokens.css",
+      "src/styles/scopes.css",
+      "ui/button/button.css",
+    ]
+      .map((path) => readFileSync(path, "utf8"))
+      .join("\n") + styles;
+  const host = document.createElement("div");
+  host.className = "ex";
+  host.innerHTML = `
+    <section class="ex-frame">
+      <input type="search"><textarea></textarea><select></select>
+      <button class="ex-row">記事</button>
+      <div class="ex-tabs"><button>編集</button></div>
+      <article class="zui-prose">
+        <section class="ex-comments">
+          <h2>コメント</h2><p>録音しました。</p><p>聴きました。</p>
+          <div class="ex-reply zui-ui" data-density="standard"><button class="zui-button">追加</button></div>
+        </section>
+      </article>
+    </section>`;
+  document.head.append(style);
+  document.body.append(host);
+  try {
+    const css = (selector: string) =>
+      getComputedStyle(host.querySelector(selector)!);
+    for (const density of ["compact", "standard"]) {
+      host.querySelector<HTMLElement>(".ex-frame")!.dataset.density = density;
+      for (const selector of ["input", "textarea", "select", ".ex-row"])
+        expect(css(selector).borderRadius, selector).toBe("0px");
+      for (const selector of [".ex-tabs button", ".zui-button"])
+        expect(css(selector).borderRadius, selector).toBe("4px");
+      expect(css("h2 + p").marginBlockStart).toBe("1em");
+      expect(css("p + p").marginBlockStart).toBe("1em");
+      expect(css(".ex-reply").marginBlockStart).toBe("0.75rem");
+    }
+  } finally {
+    host.remove();
+    style.remove();
   }
 });

@@ -136,7 +136,7 @@ export const styles = `
 }
 .ex-layout > aside > * + *,
 .ex .zui-dialog-body > * + *,
-.ex-comments > * + * {
+.ex-reply {
   margin-block-start: var(--spacing-zui-ui-group);
 }
 .ex-layout > aside > .ex-row + .ex-row {
@@ -162,7 +162,7 @@ export const styles = `
 .ex :is(input:not([type="checkbox"]), textarea, select) {
   display: block;
   border: 1px solid var(--color-zui-field-border);
-  border-radius: var(--radius-zui-action);
+  border-radius: var(--radius-zui-surface);
   background: var(--color-zui-bg);
   color: inherit;
   min-height: max(var(--size-zui-ui-control), var(--size-zui-ui-touch));
@@ -193,17 +193,18 @@ export const styles = `
   cursor: pointer;
   padding: 0.2em 0.55em;
   min-height: max(var(--size-zui-ui-row), var(--size-zui-ui-touch));
-  border-radius: var(--radius-zui-action);
 }
 .ex-tabs {
   gap: 0;
 }
 .ex-tabs button {
+  border-radius: var(--radius-zui-action);
   min-width: var(--size-zui-ui-touch);
   border: var(--_line);
   min-height: max(var(--size-zui-ui-control), var(--size-zui-ui-touch));
 }
 .ex-row {
+  border-radius: var(--radius-zui-surface);
   width: 100%;
   display: flex;
   align-items: center;
@@ -278,8 +279,9 @@ export const styles = `
 .ex-comments p {
   white-space: pre-wrap;
 }
-.ex .zui-prose > p + p {
-  margin-block-start: 1em;
+.ex .zui-prose > p + p,
+.ex-comments > p {
+  margin-block-start: var(--spacing-zui-prose-paragraph);
 }
 .ex-kicker,
 .ex-byline,
@@ -484,12 +486,6 @@ export const styles = `
   stroke: var(--color-zui-field-border);
   stroke-width: 0.85;
   stroke-dasharray: 3 5;
-}
-.zui-envelope[data-current="attack"] [data-stage="attack"],
-.zui-envelope[data-current="decay"] [data-stage="decay"],
-.zui-envelope[data-current="release"] [data-stage="release"] {
-  stroke: var(--color-zui-link);
-  stroke-width: 5;
 }
 .zui-envelope text {
   font: 400 0.9375rem var(--font-zui-display);
