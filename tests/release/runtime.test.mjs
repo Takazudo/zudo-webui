@@ -134,3 +134,12 @@ test("missing main base SHA cannot be treated as a non-release", () =>
       assert.match(result.stderr, /missing main base SHA/);
     }
   }));
+
+test("bootstrap rejects a different job before touching the runtime", () => {
+  const result = spawnSync(process.execPath, ["tools/release/bootstrap.mjs"], {
+    encoding: "utf8",
+    env: { GITHUB_JOB: "gate", PATH: "" },
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /prepare job only/);
+});
