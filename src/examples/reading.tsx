@@ -7,8 +7,8 @@ import {
 } from "@takazudo/zfb/zudo-react";
 import { Button } from "../../ui/button";
 import { Notice } from "../../ui/notice";
-import { Chart } from "../../ui/motion/chart";
-import { chapters, library, posts } from "./fixtures";
+import { Chart } from "./chart";
+import { documentsById, library, posts } from "./fixtures";
 import { selection, type Slots } from "./shared";
 
 export function documents() {
@@ -16,7 +16,7 @@ export function documents() {
     "3",
     library.map((item) => item.id),
   );
-  const drafts = chapters.map(([title, body]) => {
+  const drafts = documentsById.map(([title, body]) => {
     const source = "# " + title + "\n\n" + body;
     return {
       body: signal(source),
@@ -41,7 +41,13 @@ export function documents() {
     if (!fail) draft.saved.value = text.value;
   }
   return (id: string): Slots => ({
-    list: tree.list(id, library),
+    list: tree.list(
+      id,
+      library.map((section) => ({
+        ...section,
+        href: "#" + id + "/" + section.id,
+      })),
+    ),
     actions: (
       <>
         <span>
@@ -60,7 +66,9 @@ export function documents() {
     work: (
       <>
         <div class="ex-bar">
-          <span>{computed(() => chapters[Number(tree.current.value)][0])}</span>
+          <span>
+            {computed(() => documentsById[Number(tree.current.value)][0])}
+          </span>
           <div class="ex-tabs" aria-label="表示方法" role="group">
             {["編集", "分割", "プレビュー"].map((label) => (
               <button
@@ -186,6 +194,8 @@ function Rack() {
 
 export function journal(revealArticle: () => void) {
   const index = signal(0);
+  const search = signal("");
+  const term = computed(() => search.value.trim().toLowerCase());
   const savedOnly = signal(false);
   const entries = posts.map((post, i) => ({
     post,
@@ -195,18 +205,29 @@ export function journal(revealArticle: () => void) {
       i === 0 ? ["Nao　録音した音も聴きたいです。"] : ([] as string[]),
     ),
     feedback: signal(""),
+    invalid: signal(false),
   }));
+  const matches = entries.map((entry) =>
+    computed(
+      () =>
+        (!savedOnly.value || entry.saved.value) &&
+        entry.post.join(" ").toLowerCase().includes(term.value),
+    ),
+  );
   const current = () => entries[index.value];
   const field = (n: number) => computed(() => current().post[n]);
   const count = computed(
     () => "コメント（" + current().comments.value.length + "）",
   );
-  function add() {
+  function add(id: string) {
     const entry = current();
     if (!entry.draft.value.trim()) {
-      entry.feedback.value = "コメントを入力してください。";
+      entry.invalid.value = true;
+      entry.feedback.value = "";
+      document.getElementById(id + "comment")?.focus();
       return;
     }
+    entry.invalid.value = false;
     entry.comments.value = [
       ...entry.comments.value,
       "あなた　" + entry.draft.value.trim(),
@@ -243,6 +264,10 @@ export function journal(revealArticle: () => void) {
       ),
       list: (
         <>
+          <label>
+            記事を検索
+            <input type="search" modelValue={search} />
+          </label>
           {[false, true].map((filter) => (
             <button
               class="ex-row"
@@ -256,7 +281,7 @@ export function journal(revealArticle: () => void) {
           {entries.map((entry, i) => (
             <button
               class="ex-row"
-              hidden={computed(() => savedOnly.value && !entry.saved.value)}
+              hidden={computed(() => !matches[i].value)}
               aria-current={computed(() => (index.value === i ? "page" : null))}
               on:click={() => {
                 index.value = i;
@@ -267,11 +292,14 @@ export function journal(revealArticle: () => void) {
             </button>
           ))}
           <p
-            hidden={computed(
-              () => !savedOnly.value || entries.some((e) => e.saved.value),
-            )}
+            role="status"
+            hidden={computed(() => matches.some((match) => match.value))}
           >
-            保存した記事はありません。
+            {computed(() =>
+              term.value
+                ? "該当する記事がありません。"
+                : "保存した記事はありません。",
+            )}
           </p>
         </>
       ),
@@ -316,19 +344,39 @@ export function journal(revealArticle: () => void) {
                 >
                   {(item) => <p>{computed(() => item.value.text)}</p>}
                 </For>
-                <label class="zui-ui">
-                  コメントを書く
-                  <For each={computed(() => [index.value])} by={(i) => i}>
-                    {(i) => (
-                      <textarea
-                        rows={3}
-                        modelValue={entries[i.value].draft}
-                        on:input={() => (current().feedback.value = "")}
-                      />
+                <div class="ex-reply zui-ui" data-density="standard">
+                  <label>
+                    コメントを書く
+                    <For each={computed(() => [index.value])} by={(i) => i}>
+                      {(i) => (
+                        <textarea
+                          id={id + "comment"}
+                          aria-invalid={computed(() =>
+                            String(current().invalid.value),
+                          )}
+                          aria-describedby={computed(() =>
+                            current().invalid.value ? id + "error" : null,
+                          )}
+                          rows={3}
+                          modelValue={entries[i.value].draft}
+                          on:input={() => {
+                            current().feedback.value = "";
+                            if (current().draft.value.trim())
+                              current().invalid.value = false;
+                          }}
+                        />
+                      )}
+                    </For>
+                  </label>
+                  <Show when={computed(() => current().invalid.value)}>
+                    {() => (
+                      <Notice id={id + "error"} tone="error" urgent>
+                        コメントを入力してください。
+                      </Notice>
                     )}
-                  </For>
-                </label>
-                <Button on:click={add}>追加</Button>
+                  </Show>
+                  <Button on:click={() => add(id)}>追加</Button>
+                </div>
               </section>
             </article>
           </div>

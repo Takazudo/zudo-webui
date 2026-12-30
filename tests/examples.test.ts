@@ -4,6 +4,7 @@ import {
   pages,
   siteTree,
   chapters,
+  documentsById,
   library,
   posts,
 } from "../src/examples/fixtures";
@@ -34,5 +35,18 @@ test("seven pages, three articles and a ten-node site with centered parents", ()
     if (!children.length) continue;
     expect(node.y).toBe((children[0].y + children.at(-1)!.y) / 2);
     expect(children.every((child) => child.x - node.x === 238)).toBe(true);
+  }
+});
+
+test("each selectable section and page has its own draft source", () => {
+  const rows = library.flatMap((section) => [
+    section,
+    ...(section.children ?? []),
+  ]);
+  expect(new Set(rows.map((row) => row.id)).size).toBe(rows.length);
+  for (const row of rows) {
+    const [title, body] = documentsById[Number(row.id)];
+    expect(title).toBe(row.label);
+    expect(body.trim()).not.toBe("");
   }
 });
