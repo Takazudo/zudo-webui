@@ -194,6 +194,62 @@ test("token dashboards precede declarations in DOM and on screen", async ({
   await expect(page.getByRole("tabpanel", { name: "Color" })).toBeVisible();
 });
 
+// Follow only the forms emitted by the token build. Reject other expressions
+// instead of extracting a plausible-looking variable from invalid CSS.
+function resolvePanelColor(
+  vars: ReadonlyMap<string, string>,
+  name: string,
+  theme: "light" | "dark",
+): string {
+  const seen = new Set<string>();
+  while (true) {
+    if (seen.has(name)) throw Error("Cyclic color reference " + name);
+    seen.add(name);
+    const value = vars.get(name)?.trim();
+    if (value === undefined) throw Error("Undefined color variable " + name);
+    if (/^#[a-f0-9]{6}$/i.test(value)) return value;
+    const alias = value.match(/^var\(\s*(--[\w-]+)\s*\)$/);
+    const pair = value.match(
+      /^light-dark\(\s*var\(\s*(--[\w-]+)\s*\)\s*,\s*var\(\s*(--[\w-]+)\s*\)\s*\)$/,
+    );
+    if (alias) name = alias[1];
+    else if (pair) name = pair[theme === "light" ? 1 : 2];
+    else
+      throw Error("Invalid color for " + name + " in " + theme + ": " + value);
+  }
+}
+
+test("SG panel color resolves nested aliases in both themes", () => {
+  const vars = new Map([
+    ["--role", "var(--pair)"],
+    ["--pair", "light-dark(var(--legacy-light), var(--legacy-dark))"],
+    ["--legacy-light", "var(--ink-light)"],
+    ["--legacy-dark", "var(--ink-dark)"],
+    ["--ink-light", "#43413e"],
+    ["--ink-dark", "#d1cfca"],
+  ]);
+  expect(resolvePanelColor(vars, "--role", "light")).toBe("#43413e");
+  expect(resolvePanelColor(vars, "--role", "dark")).toBe("#d1cfca");
+});
+
+test("SG panel color rejects malformed, missing and cyclic references", () => {
+  const vars = new Map([
+    ["--role", "light-dark(var(--valid), var(--alias))"],
+    ["--valid", "#abcdef"],
+  ]);
+  for (const [value, reason] of [
+    ["var(--valid) trailing", /Invalid color/],
+    ["light-dark(var(--valid))", /Invalid color/],
+    ["#abc", /Invalid color/],
+    ["1rem", /Invalid color/],
+    ["var(--missing)", /Undefined color variable --missing/],
+    ["var(--role)", /Cyclic color reference --role/],
+  ] as const) {
+    vars.set("--alias", value);
+    expect(() => resolvePanelColor(vars, "--role", "dark")).toThrow(reason);
+  }
+});
+
 // Inspect SSR and its linked stylesheet before the editors replace the two pre
 // elements. This test runs after build and does not need a browser fixture.
 test("SG initial Source and Live CSS contrast", () => {
@@ -243,11 +299,9 @@ test("SG initial Source and Live CSS contrast", () => {
     );
     expect(vars.get("--zw-color-sg-surface-2")).toBe("var(--sg-surface-2)");
     expect(vars.get("--sg-surface-2")).toBe("var(--color-zui-selection)");
-    for (const theme of ["light", "dark"]) {
+    for (const theme of ["light", "dark"] as const) {
       function luminance(name: string) {
-        const value = vars.get(name) ?? "";
-        const refs = [...value.matchAll(/var\((--[\w-]+)\)/g)];
-        const hex = vars.get(refs[theme === "light" ? 0 : 1]?.[1]) ?? "";
+        const hex = resolvePanelColor(vars, name, theme);
         expect(hex, name + " " + theme).toMatch(/^#[a-f0-9]{6}$/i);
         const [r, g, b] = [1, 3, 5]
           .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
