@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 
+/** @param {string} path */
 const read = (path) => readFileSync(path, "utf8");
 test("Codex, Claude and Grok follow one release manual", () => {
   assert.equal(read("AGENTS.md"), read("CLAUDE.md"));

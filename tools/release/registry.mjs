@@ -15,13 +15,18 @@ import {
 } from "./contract.mjs";
 import { checkArchive, temporary, cleanEnv } from "./rehearse.mjs";
 
+// REST fields are validated at runtime before being used as evidence.
+/** @typedef {Record<string, any>} ApiRecord */
+
 const registry = "https://registry.npmjs.org/";
 const stage = "0.0.0-stage";
 const slsa = "https://slsa.dev/provenance/v1";
 const npmVersion = "11.21.3"; // bundled with official Node 26.15.0
+/** @param {string} name */
 const encoded = (name) => name.replace("/", "%2f");
 
 export class Pending extends Error {}
+/** @param {string} path */
 async function get(path, binary = false) {
   const response = await fetch(registry + path, {
     redirect: "error",
@@ -29,9 +34,16 @@ async function get(path, binary = false) {
   });
   if (response.status === 404) throw new Pending("registry 404");
   assert.equal(response.status, 200, "registry read");
-  return binary ? Buffer.from(await response.arrayBuffer()) : response.json();
+  return binary
+    ? Buffer.from(await response.arrayBuffer())
+    : JSON.parse(await response.text());
 }
 
+/**
+ * @param {ApiRecord & {maintainers:{name:string}[]}} doc
+ * @param {ApiRecord} row
+ * @param {ApiRecord[]} prior
+ */
 export function registered(doc, row, prior, after = false) {
   assert.equal(doc.name, row.name);
   assert(
@@ -68,6 +80,11 @@ export function registered(doc, row, prior, after = false) {
   if (after && tags.latest === previous) throw new Pending("latest");
   assert.equal(tags.latest, after ? row.version : previous, "latest");
 }
+/**
+ * @param {ApiRecord} row
+ * @param {ApiRecord[]} prior
+ * @param {boolean} after
+ */
 export async function registryState(row, prior, after) {
   if (row.slug === "create-zudo-webui") {
     const ui = await get(encoded(target("zudo-webui").name));
@@ -83,6 +100,12 @@ export async function registryState(row, prior, after) {
   registered(doc, row, prior, after);
   return doc.versions[row.version];
 }
+/**
+ * @param {ApiRecord} row
+ * @param {string} sha
+ * @param {number} run
+ * @param {Buffer} raw
+ */
 export function provenance(row, sha, run, raw) {
   const repository = "https://github.com/" + repo;
   const workflow = repository + "/" + flow + "@" + main;
@@ -132,6 +155,7 @@ export function provenance(row, sha, run, raw) {
     21: invocationId,
     22: "public",
   };
+  /** @type {Record<string,Buffer>} */
   const certificateOIDs = {};
   for (const [key, value] of Object.entries(values)) {
     const bytes = Buffer.from(value);
@@ -145,7 +169,7 @@ export function provenance(row, sha, run, raw) {
     statement,
     policy: {
       certificateOIDs,
-      certificateIdentityURI: "^" + RegExp.escape(workflow) + "$",
+      certificateIdentityURI: "^" + workflow.replaceAll(".", "\\.") + "$",
       certificateIssuer: "https://token.actions.githubusercontent.com",
       ctLogThreshold: 1,
       tlogThreshold: 1,
@@ -159,6 +183,12 @@ export function pinnedNpm() {
   assert.equal(npm("../package.json").version, npmVersion);
   return { path, npm };
 }
+/**
+ * @param {ApiRecord & {sha256:string,integrity:string,size:number}} row
+ * @param {ApiRecord} meta
+ * @param {string} sha
+ * @param {number} run
+ */
 export async function verifyRegistry(row, meta, sha, run) {
   same(meta, {
     name: row.name,
@@ -179,21 +209,27 @@ export async function verifyRegistry(row, meta, sha, run) {
   assert.equal(meta.dist.attestations.provenance.predicateType, slsa);
   const raw = await get(tarball, true);
   checkArchive(raw, row);
-  const proofs = (await get(attest)).attestations.filter(
-    (a) => a.predicateType === slsa,
-  );
+  /** @type {ApiRecord[]} */
+  const attestations = (await get(attest)).attestations;
+  const proofs = attestations.filter((a) => a.predicateType === slsa);
   assert.equal(proofs.length, 1);
   const { bundle } = proofs[0];
   const { statement, policy } = provenance(row, sha, run, raw);
   assert.equal(bundle.dsseEnvelope.payloadType, "application/vnd.in-toto+json");
   assert.deepEqual(
-    JSON.parse(Buffer.from(bundle.dsseEnvelope.payload, "base64")),
+    JSON.parse(
+      Buffer.from(bundle.dsseEnvelope.payload, "base64").toString("utf8"),
+    ),
     statement,
   );
   const { npm } = pinnedNpm();
   await npm("sigstore").verify(bundle, policy);
   return { raw, proof: hash(JSON.stringify(bundle)) };
 }
+/**
+ * @param {Buffer} raw
+ * @param {ApiRecord} row
+ */
 export function install(raw, row) {
   temporary((home) => {
     writeFileSync(join(home, "package.json"), "{}");
@@ -212,7 +248,10 @@ export function install(raw, row) {
       { cwd: home, env: cleanEnv(home), timeout: 180000 },
     );
     const installed = JSON.parse(
-      readFileSync(join(home, "node_modules", row.name, "package.json")),
+      readFileSync(
+        join(home, "node_modules", row.name, "package.json"),
+        "utf8",
+      ),
     );
     same(installed, {
       name: row.name,
@@ -220,14 +259,18 @@ export function install(raw, row) {
       repository: row.repository,
     });
     assert.equal(
-      JSON.parse(readFileSync(join(home, "package-lock.json"))).packages[
-        "node_modules/" + row.name
-      ].integrity,
+      JSON.parse(readFileSync(join(home, "package-lock.json"), "utf8"))
+        .packages["node_modules/" + row.name].integrity,
       row.integrity,
     );
   });
 }
 // Only the submit job calls this. npm receives no GH_TOKEN, npmrc or inherited npm settings.
+/**
+ * @param {Buffer} raw
+ * @param {ApiRecord & {sha256:string,integrity:string,size:number}} row
+ * @param {NodeJS.ProcessEnv} env
+ */
 export function submit(raw, row, env) {
   checkArchive(raw, row);
   assert(

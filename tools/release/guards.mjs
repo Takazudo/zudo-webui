@@ -9,10 +9,18 @@ import {
   same,
 } from "./contract.mjs";
 
+// REST fields are validated at runtime before being used as evidence.
+/** @typedef {Record<string, any>} ApiRecord */
+
 const identity = { full_name: repo, id: repositoryId };
 const ci = ".github/workflows/checks.yml";
 export const checksId = 470438244;
 
+/**
+ * @param {NodeJS.ProcessEnv} env
+ * @param {ApiRecord} event
+ * @param {string} sha
+ */
 export function push(env, event, sha) {
   assert.match(sha, /^[0-9a-f]{40}$/);
   same(env, {
@@ -37,6 +45,13 @@ export function push(env, event, sha) {
     forced: false,
   });
 }
+/**
+ * @param {NodeJS.ProcessEnv} env
+ * @param {ApiRecord} event
+ * @param {ApiRecord & {files:ApiRecord[]}} commit
+ * @param {ApiRecord} pr
+ * @param {ApiRecord} row
+ */
 export function merger(env, event, commit, pr, row) {
   same(event.sender, owner);
   same(env, {
@@ -63,6 +78,12 @@ export function merger(env, event, commit, pr, row) {
   assert.deepEqual(commit.files.map((f) => f.filename).sort(), expected);
   assert(commit.files.every((f) => f.status === "added"));
 }
+/**
+ * @param {ApiRecord} branch
+ * @param {string} sha
+ * @param {ApiRecord & {rules:ApiRecord[]}} rule
+ * @param {ApiRecord} pin
+ */
 export function protection(branch, sha, rule, pin) {
   same(branch, { name: "main", protected: true });
   assert.equal(branch.commit.sha, sha, "stale main");
@@ -97,6 +118,12 @@ export function protection(branch, sha, rule, pin) {
     "refs/tags/zudo-webui-v*",
   ]);
 }
+/**
+ * @param {ApiRecord} run
+ * @param {string} sha
+ * @param {string} tree
+ * @param {boolean} publish
+ */
 export function runIdentity(run, sha, tree, publish, now = Date.now()) {
   same(run.repository, identity);
   same(run.head_repository, identity);
@@ -114,11 +141,18 @@ export function runIdentity(run, sha, tree, publish, now = Date.now()) {
   if (publish) same(run, { status: "in_progress", conclusion: null });
   else same(run, { workflow_id: checksId, name: "Host checks" });
 }
+/** @param {ApiRecord} list */
 export function uniqueRun(list) {
   assert.equal(list.total_count, list.workflow_runs.length);
   assert(list.total_count <= 1, "ambiguous runs");
   return list.workflow_runs[0];
 }
+/**
+ * @param {ApiRecord} op
+ * @param {ApiRecord} run
+ * @param {Array<ApiRecord & {steps:ApiRecord[]}>} jobs
+ * @param {ApiRecord} artifact
+ */
 export function evidence(op, run, jobs, artifact) {
   assert(op.id !== run.id && op.workflow_id !== run.workflow_id);
   assert(
@@ -176,12 +210,18 @@ export function evidence(op, run, jobs, artifact) {
     digest: artifact.digest,
   };
 }
+/** @param {ApiRecord} row */
 export function names(row) {
   return [
     "zudo-webui-attempt/" + row.slug + "/" + row.version,
     row.slug + "-v" + row.version,
   ];
 }
+/**
+ * @param {unknown[]} refs
+ * @param {ApiRecord[]} releases
+ * @param {ApiRecord} row
+ */
 export function noCollision(refs, releases, row) {
   assert(
     refs.every((r) => r === undefined),
@@ -192,6 +232,11 @@ export function noCollision(refs, releases, row) {
     "release already exists",
   );
 }
+/**
+ * @param {ApiRecord} row
+ * @param {string} body
+ * @param {string} sha
+ */
 export function draftBody(row, body, sha) {
   return {
     name: row.name + "@" + row.version,
@@ -202,6 +247,10 @@ export function draftBody(row, body, sha) {
     prerelease: false,
   };
 }
+/**
+ * @param {ApiRecord} result
+ * @param {ApiRecord} expected
+ */
 export function revision(result, expected) {
   same(result, { ...expected, assets: [], published_at: null });
   same(result.author, { login: "github-actions[bot]", id: 41898282 });

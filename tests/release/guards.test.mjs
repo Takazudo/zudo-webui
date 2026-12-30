@@ -300,7 +300,7 @@ test("acceptance reserves version even if verification fails, never submit again
   const doc = {
     name: row.name,
     maintainers: [{ name: "takazudo" }],
-    versions: { "0.0.0-stage": {} },
+    versions: /** @type {Record<string,object>} */ ({ "0.0.0-stage": {} }),
     time: {},
     "dist-tags": { latest: "0.0.0-stage" },
   };

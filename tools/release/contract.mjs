@@ -13,19 +13,33 @@ export const targets = new Map([
   ["create-zudo-webui", "packages/create-zudo-webui"],
 ]);
 
+/**
+ * @param {string | Buffer} value
+ * @param {string} algo
+ * @param {"hex" | "base64"} encoding
+ */
 export const hash = (value, algo = "sha256", encoding = "hex") =>
   createHash(algo).update(value).digest(encoding);
+/** @param {unknown} v */
 export const encode = (v) => JSON.stringify(v, null, 2) + "\n";
+/** @param {...string} args */
 export const git = (...args) =>
   execFileSync("git", args, { encoding: "utf8" }).trimEnd();
+/**
+ * @param {Record<string, unknown>} actual
+ * @param {Record<string, unknown>} expected
+ */
 export function same(actual, expected) {
   for (const key of Object.keys(expected))
     assert.deepEqual(actual[key], expected[key], key);
 }
+/** @param {string} slug */
 export function target(slug) {
-  assert(targets.has(slug), "unknown package");
-  return { name: "@takazudo/" + slug, directory: targets.get(slug) };
+  const directory = targets.get(slug);
+  assert(directory, "unknown package");
+  return { name: "@takazudo/" + slug, directory };
 }
+/** @param {string} v */
 export function version(v) {
   assert(
     typeof v === "string" &&
@@ -36,11 +50,19 @@ export function version(v) {
   assert(v.length <= 256 && parts.every(Number.isSafeInteger), "semver range");
   return parts;
 }
+/**
+ * @param {string} a
+ * @param {string} b
+ */
 export function compare(a, b) {
   const x = version(a),
     y = version(b);
   return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
 }
+/**
+ * @param {string} slug
+ * @param {string} v
+ */
 export function paths(slug, v) {
   target(slug);
   version(v);
@@ -49,6 +71,7 @@ export function paths(slug, v) {
     manifest: `contract/releases/${slug}/${v}.json`,
   };
 }
+/** @param {string} notes */
 export function notesDigest(notes) {
   const sections = /^## English\n([\s\S]+)\n## 日本語\n([\s\S]+)$/.exec(notes);
   assert(
@@ -62,6 +85,7 @@ export function notesDigest(notes) {
   );
   return hash(notes);
 }
+/** @param {Array<{path:string,status:string}>} files */
 export function intent(files) {
   const releasePath = /^(notes|contract\/releases)(\/|$)/;
   if (!files.some((f) => releasePath.test(f.path))) return null;
@@ -79,6 +103,7 @@ export function intent(files) {
   );
   return { slug, version: v };
 }
+/** @param {string} base */
 export function changes(base, head = "HEAD") {
   assert.match(base, /^[0-9a-f]{40}$/);
   const output = git(
@@ -95,6 +120,10 @@ export function changes(base, head = "HEAD") {
     files.push({ status: output[i], path: output[i + 1] });
   return files;
 }
+/**
+ * @param {Array<{version:string,candidate:string}>} rows
+ * @param {string} slug
+ */
 export function checkChain(rows, slug) {
   const seen = new Set();
   let previous = null;
@@ -109,6 +138,7 @@ export function checkChain(rows, slug) {
   }
   return previous;
 }
+/** @param {string} slug */
 export function history(slug, revision = "HEAD") {
   const root = "contract/releases/" + slug;
   const names = git("ls-tree", "-rz", "--name-only", revision, "--", root)
@@ -126,10 +156,12 @@ export function history(slug, revision = "HEAD") {
   checkChain(rows, slug);
   return rows;
 }
+/** @param {string} path */
 export function readFile(path) {
   assert(existsSync(path) && lstatSync(path).isFile(), path);
   return readFileSync(path, "utf8");
 }
+/** @param {string} base */
 export function candidate(base) {
   const release = intent(changes(base));
   if (!release) return null;

@@ -26,6 +26,10 @@ import {
   target,
 } from "./contract.mjs";
 
+/**
+ * @template T
+ * @param {(directory: string) => T} fn
+ */
 export function temporary(fn) {
   const dir = mkdtempSync(join(tmpdir(), "webui-release-"));
   try {
@@ -34,6 +38,10 @@ export function temporary(fn) {
     rmSync(dir, { recursive: true, force: true });
   }
 }
+/**
+ * @param {string} home
+ * @returns {NodeJS.ProcessEnv}
+ */
 export function cleanEnv(home) {
   return {
     PATH: process.env.PATH,
@@ -46,6 +54,7 @@ export function cleanEnv(home) {
     NPM_CONFIG_IGNORE_SCRIPTS: "true",
   };
 }
+/** @param {Buffer} bytes */
 export function archiveDigest(bytes) {
   return {
     sha256: hash(bytes),
@@ -53,6 +62,10 @@ export function archiveDigest(bytes) {
     size: bytes.length,
   };
 }
+/**
+ * @param {Buffer} bytes
+ * @param {ReturnType<typeof archiveDigest>} row
+ */
 export function checkArchive(bytes, row) {
   same(archiveDigest(bytes), {
     sha256: row.sha256,
@@ -60,7 +73,13 @@ export function checkArchive(bytes, row) {
     size: row.size,
   });
 }
+/**
+ * @param {string} cwd
+ * @param {NodeJS.ProcessEnv} env
+ * @param {string} home
+ */
 function pack(cwd, env, home) {
+  /** @type {Array<{files:{path:string}[],entryCount:number,filename:string,unpackedSize:number}>} */
   const [meta] = JSON.parse(
     execFileSync(
       "npm",
@@ -72,7 +91,7 @@ function pack(cwd, env, home) {
         "--pack-destination",
         home,
       ],
-      { cwd, env },
+      { cwd, env, encoding: "utf8" },
     ),
   );
   const raw = readFileSync(join(home, meta.filename));
@@ -96,6 +115,13 @@ function pack(cwd, env, home) {
   }
   return { raw, meta };
 }
+/**
+ * @param {string} root
+ * @param {string} slug
+ * @param {string} v
+ * @param {string} home
+ * @param {{version:string,integrity:string} | undefined} [webui]
+ */
 export function assemble(root, slug, v, home, webui) {
   const { name, directory } = target(slug);
   const cwd = join(root, directory);
@@ -119,6 +145,7 @@ export function assemble(root, slug, v, home, webui) {
       !existsSync(join(cwd, ".npmrc")),
     "unsafe package settings",
   );
+  /** @type {Record<string,Record<string,string>>} */
   const dependencies = {};
   for (const field of [
     "dependencies",
@@ -150,6 +177,7 @@ export function assemble(root, slug, v, home, webui) {
   // The version and lifecycle scripts of the workspace never enter the candidate.
   delete pkg.scripts;
   const env = cleanEnv(home);
+  /** @param {string} version */
   function build(version) {
     writeFileSync(path, encode({ ...pkg, version }));
     const result = pack(cwd, env, home);
@@ -173,6 +201,12 @@ export function assemble(root, slug, v, home, webui) {
     },
   };
 }
+/**
+ * @param {string} source
+ * @param {string} slug
+ * @param {string} v
+ * @param {{version:string,integrity:string} | undefined} webui
+ */
 function recreate(source, slug, v, webui) {
   return temporary((home) => {
     const root = join(home, "source");
@@ -181,6 +215,7 @@ function recreate(source, slug, v, webui) {
     execFileSync("git", ["archive", "--format=tar", "-o", archive, source]);
     execFileSync("tar", ["-xf", archive, "-C", root]);
     if (existsSync(join(root, "scripts/build-packages.mjs"))) {
+      /** @type {import("node:child_process").ExecFileSyncOptions} */
       const options = { cwd: root, env: cleanEnv(home), stdio: "inherit" };
       assert.equal(
         execFileSync("pnpm", ["-v"], {
@@ -200,6 +235,10 @@ function recreate(source, slug, v, webui) {
     return assemble(root, slug, v, home, webui);
   });
 }
+/**
+ * @param {string} slug
+ * @param {string} v
+ */
 export function rehearse(slug, v, prepare = false) {
   assert.equal(git("status", "--porcelain"), "", "clean checkout required");
   const { notes, manifest } = paths(slug, v);

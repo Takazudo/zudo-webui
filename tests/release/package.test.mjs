@@ -24,10 +24,19 @@ const ui = "zudo-webui",
   cli = "create-zudo-webui",
   v = "0.1.0";
 const script = resolve("tools/release/rehearse.mjs");
+/**
+ * @param {string} home
+ * @param {string} path
+ * @param {string} body
+ */
 function put(home, path, body) {
   mkdirSync(dirname(join(home, path)), { recursive: true });
   writeFileSync(join(home, path), body);
 }
+/**
+ * @param {string} home
+ * @param {string} slug
+ */
 function fixture(home, slug, extra = {}) {
   const { name, directory } = target(slug);
   const repository = {
@@ -52,6 +61,10 @@ test("two offline package rehearsals per version, dependency order, committed ma
   temporary((home) => {
     const cwd = join(home, "repo");
     mkdirSync(cwd);
+    /**
+     * @param {string} bin
+     * @param {...string} args
+     */
     const run = (bin, ...args) =>
       execFileSync(bin, args, {
         cwd,
@@ -59,6 +72,7 @@ test("two offline package rehearsals per version, dependency order, committed ma
         encoding: "utf8",
         stdio: "pipe",
       });
+    /** @param {...string} args */
     const git = (...args) =>
       run(
         "git",
@@ -77,6 +91,10 @@ test("two offline package rehearsals per version, dependency order, committed ma
       );
       git("commit", "-qm", "fixture");
     };
+    /**
+     * @param {string} slug
+     * @param {string} mode
+     */
     const command = (slug, mode) =>
       run(process.execPath, script, "--package", slug, mode, v);
     git("init", "-q");
