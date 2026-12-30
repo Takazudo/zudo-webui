@@ -1,9 +1,16 @@
 import type { Child } from "@takazudo/zfb/zudo-react";
 import { Icon } from "../icons";
-export type NoticeProps = {
-  tone?: "default" | "busy" | "info" | "success" | "warning" | "error";
-  /** Use field validation colors for an input error. */
-  "data-zui-notice-kind"?: "input-error";
+type NoticeTone =
+  | {
+      tone?: "default" | "busy" | "info" | "success" | "warning";
+      "data-zui-notice-kind"?: never;
+    }
+  | {
+      tone: "error";
+      /** Use field validation colors instead of the general failure colors. */
+      "data-zui-notice-kind"?: "input-error";
+    };
+export type NoticeProps = NoticeTone & {
   children: Child;
   urgent?: boolean;
   /** Disable only when another live region already announces this message. */
@@ -23,7 +30,9 @@ export function Notice({
       id={id}
       class="zui-notice"
       data-tone={tone}
-      data-zui-notice-kind={kind === "input-error" ? kind : undefined}
+      data-zui-notice-kind={
+        tone === "error" && kind === "input-error" ? kind : undefined
+      }
       role={announce ? (urgent ? "alert" : "status") : undefined}
       aria-atomic={announce ? "true" : undefined}
     >
