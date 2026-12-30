@@ -1,16 +1,12 @@
 import type { Child } from "@takazudo/zfb/zudo-react";
 import { Icon } from "../icons";
-type NoticeTone =
-  | {
-      tone?: "default" | "busy" | "info" | "success" | "warning";
-      "data-zui-notice-kind"?: never;
-    }
-  | {
-      tone: "error";
-      /** Use field validation colors instead of the general failure colors. */
-      "data-zui-notice-kind"?: "input-error";
-    };
-export type NoticeProps = NoticeTone & {
+export type NoticeProps = {
+  tone?: "default" | "busy" | "info" | "success" | "warning" | "error";
+  /**
+   * Selects field validation colors when tone is "error". Wrappers may
+   * forward this with a dynamic tone. Other tones ignore the marker.
+   */
+  "data-zui-notice-kind"?: "input-error";
   children: Child;
   urgent?: boolean;
   /** Disable only when another live region already announces this message. */
