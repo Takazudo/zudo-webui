@@ -20,20 +20,25 @@ sidebar_position: 5
 
 ## 何を通知するか
 
-| 状態 | 例 | 場所と終了条件 |
+通知の種類と色の役割を分けて考えます。通常の通知（`default`）には `neutral`、処理中（`busy`）には `progress` を使います。`info`、`success`、`warning` は通知と同じ名前の色を使います。
+
+| 色の役割 | 例 | 場所と終了条件 |
 | --- | --- | --- |
 | neutral | リンクをコピーしました | 一時通知。4秒で閉じる |
 | progress | 同期しています… | 処理中だけ表示して結果に置き換える |
 | info | 更新版があります | お知らせ欄。確認まで残す |
 | success | 変更を保存しました | 明示操作の結果。4秒で閉じる |
 | warning | 未保存の変更があります | 対象近くに保存手段と一緒に残す |
-| error | 保存に失敗しました | 再試行を添える。入力データは保つ |
+| danger | 保存に失敗しました | 再試行を添える。入力データは保つ |
+| error | 件名を入力してください | 件名欄の近くに表示し、修正したら消す |
 
 未読はオレンジの件数をベルに添え、0件なら印を消す。警告は三角形と黄土色で表す。
 
-通常は default、処理中は busy としても参照できる。たとえば案内なら --color-zui-info と --color-zui-info-bg を組み合わせる。未読件数は「未読 3 件」のように読み上げられる名前に含める。処理中は送信領域に aria-busy を付け、読み上げ用の領域をその外に置く。
+未読件数は「未読 3 件」のように読み上げられる名前に含める。処理中は送信領域に aria-busy を付け、読み上げ用の領域をその外に置く。
 
 ## 失敗から戻れるようにする
+
+通信が途切れて保存できない場合など、処理全体の失敗には `--color-zui-danger` と `--color-zui-danger-bg` を使います。入力欄の不備には `--color-zui-error` と `--color-zui-error-bg` を使います。初期の赤が同じでも役割は別です。同時に表示したときも、入力欄の配色だけを調整できます。
 
 - 入力不備は対象欄の近くへ。`aria-invalid` と `aria-describedby` で結び、修正すると解除する。修正が必要な内容を短時間で消える通知だけに置かない。
 - 通常の応答は `role="status"`。すぐに伝える必要がある失敗は `role="alert"`。同じ内容を何度も読み上げない。
@@ -47,11 +52,13 @@ sidebar_position: 5
 | 文言 | Rounded の形 | 文字 / 面 |
 | --- | --- | --- |
 | 未読 3 件 | bell | on-unread / unread |
-| 保存しています | refresh | fg / panel |
+| リンクをコピーしました | copy | neutral / neutral-bg |
+| 同期しています… | refresh | progress / progress-bg |
 | 新しい版があります | info | info / info-bg |
 | 保存しました | check | success / success-bg |
 | 未保存です | alert | warning / warning-bg |
-| 件名を入力してください | error | danger / danger-bg |
+| 保存に失敗しました | error | danger / danger-bg |
+| 件名を入力してください | error | error / error-bg |
 | 週報を削除する | trash | on-destructive / destructive |
 
 [削除の確認](/components/dialog/)では確定ボタンだけに破壊操作の塗りを使います。入力欄の赤い説明文には修正方法を添えます。
