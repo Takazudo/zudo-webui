@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { definePlugin } from "@takazudo/zfb/plugins";
 import { load } from "cheerio";
 
-if (import.meta.main) {
+export function generateInputs() {
   mkdirSync("src/styleguide", { recursive: true });
   const names = Array.from(
     readFileSync("src/styles/ui-tokens.css", "utf8").matchAll(
@@ -29,6 +29,8 @@ if (import.meta.main) {
       .join(""),
   );
 }
+
+if (import.meta.main) generateInputs();
 
 // SG 0.16 renders the source list before all dashboards. Move that one
 // section in static HTML so reading, tab and visual order agree even offline.

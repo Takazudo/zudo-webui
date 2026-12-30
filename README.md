@@ -2,6 +2,51 @@
 
 日本語の UI リファレンスです。「淡い灰」のライトとダーク、領域ごとの密度、本文内の UI を実際の画面で確認できます。
 
+## 公開前に配布物から試す
+
+Node.js 26.15.0 と pnpm 12.29.0 を使う。ホストのルートで依存を導入し、リポジトリの外に作る専用の一時ディレクトリへ、ライブラリと雛形作成コマンドを別々に梱包する。
+
+```sh
+pnpm install --frozen-lockfile
+pnpm build:packages
+trial=$(mktemp -d)
+pnpm --dir packages/webui pack --pack-destination "$trial"
+pnpm --dir packages/create-zudo-webui pack --pack-destination "$trial"
+cd "$trial"
+mkdir runner
+printf '{"private":true}' > runner/package.json
+pnpm --dir runner add "$trial/takazudo-create-zudo-webui-0.1.0.tgz"
+./runner/node_modules/.bin/create-zudo-webui sample --webui-tarball "$trial/takazudo-zudo-webui-0.1.0.tgz"
+cd sample
+pnpm install
+pnpm check
+pnpm build
+pnpm dev
+```
+
+端末に表示された URL を開く。終了は Ctrl+C。手元での検証用に生成したアプリはライブラリの絶対パスを参照するため、検証中は一時ディレクトリを残す。このパスを製品に持ち込まない。
+
+## 正式公開後に使う
+
+両パッケージの公開が確認できたら、新規アプリでは既存ディレクトリと重ならない名前を指定する。
+
+```sh
+pnpm create @takazudo/zudo-webui my-app
+cd my-app
+pnpm install
+pnpm check
+pnpm build
+pnpm dev
+```
+
+既存アプリでは次のコマンドでライブラリを追加する。部品を使う場合は zfb と zfb-runtime を 10.2.0 に揃える。
+
+```sh
+pnpm add @takazudo/zudo-webui
+```
+
+共通 CSS は `@takazudo/zudo-webui/style.css` を一度読み込む。トークンだけなら `@takazudo/zudo-webui/tokens.css` を選ぶ。部品と型は `@takazudo/zudo-webui`、アイコンは `@takazudo/zudo-webui/icons` から読み込む。
+
 ## Local checks
 
 Use mise with the committed pins. The private host needs no environment secrets. The site at https://zudo-webui.zudolab.dev/ uses the create-zudo-sg 0.5.10 toolchain, zfb and its runtime and Markdown WASM at 10.2.0, zudo-doc 19.3.1, SG 0.16.8, zdtp 0.12.0 and zudo-icons 0.3.0.
@@ -10,13 +55,17 @@ Use mise with the committed pins. The private host needs no environment secrets.
 mise install
 mise exec -- pnpm install --frozen-lockfile
 mise exec -- pnpm --dir tests/consumers install --frozen-lockfile
+mise exec -- pnpm --dir tools/deploy install --frozen-lockfile
 mise exec -- pnpm gen-registry
 mise exec -- pnpm gen-token-manifest
 mise exec -- pnpm check
 mise exec -- pnpm test
 mise exec -- pnpm build
 mise exec -- pnpm check:links
-mise exec -- pnpm exec playwright install chromium --only-shell
+mise exec -- node scripts/check-assets.mjs
+mise exec -- pnpm exec playwright install --with-deps chromium --only-shell
+mise exec -- pnpm build:packages
+mise exec -- pnpm test:packages
 mise exec -- pnpm test:e2e
 mise exec -- pnpm exec playwright test -c tests/docs.playwright.ts
 mise exec -- pnpm exec playwright test -c tests/examples.playwright.ts
@@ -26,21 +75,22 @@ Use `mise exec -- pnpm dev` on port 4397. Playwright serves the completed dist o
 
 | Route | Surface |
 | --- | --- |
-| / | Host with a compact → prose → standard sample |
+| / | zudo-doc home |
 | /docs/getting-started/ | Guide from zudo-doc |
 | /components/ | SG catalog |
 | /components/density/ | Density workbench |
 | /components/preview/?slug=density&variant=Nested | SG frame with an SSR shell and hydrated story |
 | /tokens/ | Defaults and scoped CSS declarations |
 | /collections/zudo-icons/ | Rounded semantic IDs and deep links such as #item-success |
-| /examples/ | Doc Cloud, Team Posts, Pattern Gen and Website Planner |
-| /recipes/ | Route history and transitions |
+| /docs/development/ | 開発基盤。ページ遷移の章から公式サンプルと3件のデモへ移動 |
+| /docs/products/ | 製品別の作例。旧 /examples/ から転送 |
+| /examples/{doc,team,pattern,plan}/ | Doc Cloud, Team Posts, Pattern Gen and Website Planner |
 | /404.html | Static error document |
 | /zudo-ui.css | Standalone component CSS |
 
 ## Integration contract
 
-Keep route ownership in the packages. The host uses zfb's zudo-react runtime and strict Wind scanning across pages, src and ui, with the owned-v1 reset. The doc panel stays off. The SG preview panel uses the registered body-end bootstrap and manifest tabs. All package routes use the same chrome bindings. The site Tree uses the twelve titles and positions in src/content/docs. The host installs one persistent motion island. The recipe owns its separate persistent island. Examples use independent local state and normal page navigation.
+Keep route ownership in the packages. The host uses zfb's zudo-react runtime and strict Wind scanning across pages, src and ui, with the owned-v1 reset. The doc panel stays off. The SG preview panel uses the registered body-end bootstrap and manifest tabs. All package routes use the same chrome bindings. The home and sidebars use the chapters under src/content/docs. See [AUTHORING.md](AUTHORING.md) for legacy bookmarks. The host installs one persistent motion island. Examples use independent local state and normal page navigation.
 
 Add each component in its own ui subdirectory with a unique slug. Use `ui/tree*/`, `ui/button*/`, `ui/notice*/`, `ui/dialog*/`, `ui/icons*/` and `ui/motion*/` independently. The story file ends in .stories.tsx, with a default StoryMeta and named Story exports. The density story is a working example. All CSS under ui is discovered in sorted relative order. Keep selectors local to the component, and avoid duplicate imports. No owner edits a shared barrel or generated file. Add unit tests in tests or ui and Playwright specs in tests/browser.
 
@@ -79,15 +129,15 @@ Import Rounded leaves by semantic ID, e.g. `@takazudo/zudo-icons/styles/rounded/
 
 ## 公開 UI の使い方
 
-このリポジトリは非公開設定のビルド用パッケージです。npm への公開は行いません。ビルドした CSS は `zudo-webui/style.css` から読み込めます。別のアプリからは `/zudo-ui.css` を読み込みます。zudo-react の実装は `ui/index.ts`、意味ごとのアイコンは `zudo-webui/icons` で確認できます。
+ルートはリファレンスをビルドする private ホストです。配布対象は packages/webui と packages/create-zudo-webui です。どちらもホストの依存でビルドし、個別に pack します。サイトの配信物に tarball は含めません。CSS 単体ではビルド後の `dist/zudo-ui.css` も使えます。
 
 ```tsx
-import { Button, Tree, treeAncestors } from "zudo-webui";
+import { Button, Tree, treeAncestors } from "@takazudo/zudo-webui";
 import { signal } from "@takazudo/zfb/zudo-react";
 
 export function Guide() {
   const nodes = [{ id: "guide", label: "使い方", children: [
-    { id: "layout", label: "組版", href: "/docs/layout/" },
+    { id: "layout", label: "組版", href: "/docs/getting-started/layout/" },
   ] }];
   const current = signal<string | null>("layout");
   const expanded = signal(treeAncestors(nodes, current.value));

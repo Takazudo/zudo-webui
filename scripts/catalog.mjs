@@ -1,14 +1,14 @@
 // Complete the package-generated document index with the site's own destinations.
-// Preserve emitted scripts, island markers, and recipe head equality byte-for-byte.
-import { globSync, readFileSync, writeFileSync } from "node:fs";
+// Edit the original HTML to preserve island markers and script text.
+import { mkdirSync, globSync, readFileSync, writeFileSync } from "node:fs";
 import { load } from "cheerio";
 import { products } from "../src/examples/fixtures.ts";
-const siteOrigin = "https://zudo-webui.zudolab.dev";
+import { moves, origin as siteOrigin } from "./routes.mjs";
 
 const indexPath = "dist/search-index.json";
 const search = JSON.parse(readFileSync(indexPath, "utf8"));
-for (const chapter of search) chapter.url = chapter.url.replace(/\/?$/, "/");
-const headers = [];
+for (const chapter of search)
+  chapter.url = chapter.url.replace(/(?:\/index)?\/?$/, "/");
 const escape = (value) =>
   value
     .replaceAll("&", "&amp;")
@@ -31,6 +31,7 @@ for (const file of [
 ].sort()) {
   let html = readFileSync(file, "utf8");
   const path = file.slice(4).replace(/index\.html$/, "");
+  if (moves.has(path)) throw Error("Bookmark shadows a page: " + path);
   const $ = load(html);
   const title =
     localized[path] ??
@@ -48,11 +49,7 @@ for (const file of [
   if (path === "/404.html" || path === "/components/preview/") {
     tags = '<meta name="robots" content="noindex">';
   } else {
-    // The recipe swaps only <main> when both heads match. A canonical HTTP
-    // Link avoids stale metadata after a narrow swap.
-    if (path.startsWith("/recipes/")) {
-      headers.push(path + "\n  Link: <" + canonical + '>; rel="canonical"');
-    } else if (!$('link[rel="canonical"]').length) {
+    if (!$('link[rel="canonical"]').length) {
       tags =
         '<link rel="canonical" href="' +
         canonical +
@@ -107,4 +104,23 @@ for (const file of [
   writeFileSync(file, html);
 }
 writeFileSync(indexPath, JSON.stringify(search));
-writeFileSync("dist/_headers", headers.join("\n") + "\n");
+// Workers handle exact redirects before serving assets. A basic static server
+// serves the same bookmark as a noindex page with a fixed, same-site target.
+const rules = [];
+for (const [from, to] of moves) {
+  for (const path of [from.slice(0, -1), from])
+    rules.push(path + " " + to + " 301");
+  mkdirSync("dist" + from, { recursive: true });
+  writeFileSync(
+    "dist" + from + "index.html",
+    `<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><title>ページを移動しました</title>
+<meta name="robots" content="noindex">
+<link rel="canonical" href="${siteOrigin}${to}">
+<script>location.replace("${to}" + location.search + location.hash)</script>
+<noscript><meta http-equiv="refresh" content="0;url=${to}"></noscript>
+</head><body><a href="${to}">移転先を開く</a></body></html>
+`,
+  );
+}
+writeFileSync("dist/_redirects", rules.join("\n") + "\n");

@@ -64,10 +64,20 @@ sidebar_position: 4
   color-scheme: light dark;
   --palette-zui-brand-4: #895629;
   --palette-zui-brand-3: #ae8556;
-  --palette-zui-ink-0: #fffaf5;
-  --palette-zui-ink-9: #1c1c1c;
-  --color-zui-primary: light-dark(var(--palette-zui-brand-4), var(--palette-zui-brand-3));
-  --color-zui-on-primary: light-dark(var(--palette-zui-ink-0), var(--palette-zui-ink-9));
+  --palette-zui-neutral-0: #fffaf5;
+  --palette-zui-neutral-17: #1c1c1c;
+  --color-zui-primary-light: var(--palette-zui-brand-4);
+  --color-zui-primary-dark: var(--palette-zui-brand-3);
+  --color-zui-primary: light-dark(
+    var(--color-zui-primary-light),
+    var(--color-zui-primary-dark)
+  );
+  --color-zui-on-primary-light: var(--palette-zui-neutral-0);
+  --color-zui-on-primary-dark: var(--palette-zui-neutral-17);
+  --color-zui-on-primary: light-dark(
+    var(--color-zui-on-primary-light),
+    var(--color-zui-on-primary-dark)
+  );
 }
 .save {
   --_save-fill: var(--color-zui-primary);

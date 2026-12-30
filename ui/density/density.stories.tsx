@@ -18,7 +18,11 @@ export function DensitySample({ density = "compact" }: Partial<Options> = {}) {
         <a class="zui-action" href="/tokens/">
           トークンを見る
         </a>
-        <a class="zui-button" data-tone="secondary" href="/docs/layout/">
+        <a
+          class="zui-button"
+          data-tone="secondary"
+          href="/docs/getting-started/layout/"
+        >
           余白の設計
         </a>
       </nav>

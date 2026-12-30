@@ -1,7 +1,7 @@
-import "./inputs.mjs";
-import { globSync, mkdirSync, writeFileSync } from "node:fs";
+import { generateInputs } from "./inputs.mjs";
+import { globSync, writeFileSync } from "node:fs";
 
-mkdirSync("src/styleguide", { recursive: true });
+generateInputs();
 const imports = Array.from(globSync("ui/**/*.css"))
   .sort()
   .map((path) => '@import "../../' + path.replaceAll("\\", "/") + '";');

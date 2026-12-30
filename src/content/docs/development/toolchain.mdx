@@ -14,8 +14,8 @@ mise.toml が Node.js 26.15.0 と pnpm 12.29.0 を指定し、package.json の p
 mise exec -- node --version
 mise exec -- pnpm --version
 mise exec -- pnpm install --frozen-lockfile
-mise exec -- pnpm install --dir tests/consumers --frozen-lockfile
-mise exec -- pnpm install --dir tools/deploy --frozen-lockfile
+mise exec -- pnpm --dir tests/consumers install --frozen-lockfile
+mise exec -- pnpm --dir tools/deploy install --frozen-lockfile
 ```
 
 ロックファイルとの不一致で止まったら、まずブランチと依存定義を照合する。更新時だけ依存定義とロックファイルを一緒にレビューする。新しい端末では[初回起動](../getting-started/index.mdx)の mise install を先に済ませる。
@@ -31,8 +31,13 @@ mise exec -- pnpm check
 mise exec -- pnpm test
 mise exec -- pnpm build
 mise exec -- pnpm check:links
+mise exec -- node scripts/check-assets.mjs
 mise exec -- pnpm exec playwright install --with-deps chromium --only-shell
+mise exec -- pnpm build:packages
+mise exec -- pnpm test:packages
 mise exec -- pnpm test:e2e
+mise exec -- pnpm exec playwright test -c tests/docs.playwright.ts
+mise exec -- pnpm exec playwright test -c tests/examples.playwright.ts
 ```
 
 通常の dev、check、test、build、test:e2e は生成を含む。リンク検査と操作検査には直前にビルドした出力を使う。生成し直して差が出たら入力と探索順を確認し、生成物を直接直さない。

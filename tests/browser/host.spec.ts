@@ -6,7 +6,7 @@ const dark = "rgb(38, 37, 36)",
   light = "rgb(246, 245, 242)";
 for (const root of [16, 20, 24])
   test("nested UI and prose at " + root + "px", async ({ page }) => {
-    await page.goto("/");
+    await page.goto(preview);
     await page
       .locator("html")
       .evaluate((el, size) => (el.style.fontSize = size + "px"), root);
@@ -21,10 +21,11 @@ for (const root of [16, 20, 24])
       "margin-top",
       1.0625 * root + "px",
     );
-    await page.getByRole("radio", { name: "標準" }).check();
+    const sample = page.locator(".zui-sample");
+    await sample.evaluate((el) => (el.dataset.density = "standard"));
     await expect(actions.first()).toHaveCSS("height", 2.25 * root + "px");
     await expect(prose).toHaveCSS("font-size", 1.0625 * root + "px");
-    await page.keyboard.press("ArrowLeft");
+    await sample.evaluate((el) => (el.dataset.density = "compact"));
     await expect(actions.first()).toHaveCSS("height", 1.75 * root + "px");
     await page
       .locator(".zui-prose")
@@ -111,7 +112,7 @@ test("same-origin hydrated SG frame follows host", async ({ page }) => {
 test("portalled dialog keeps opener scope, focus and local updates", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto(preview);
   await page.addScriptTag({
     content: "window.bindPortalScope=" + bindPortalScope.toString(),
   });
@@ -146,7 +147,7 @@ test("mobile, coarse pointer and long Japanese labels", async ({ browser }) => {
     viewport: { width: 390, height: 844 },
     locale: "ja",
   });
-  await page.goto("http://127.0.0.1:4398/");
+  await page.goto("http://127.0.0.1:4398" + preview);
   await page.locator("html").evaluate((el) => (el.style.fontSize = "24px"));
   await page.evaluate(() => document.fonts.ready);
   const first = page.locator(".zui-action").first();
@@ -173,13 +174,33 @@ test("no JS keeps the guide, navigation and sample readable", async ({
     colorScheme: "dark",
   });
   await page.goto("http://127.0.0.1:4398/");
-  await expect(page.locator(".zui-prose")).toHaveCSS("background-color", dark);
-  await page.getByRole("link", { name: "使い方" }).click();
+  await expect(page.locator("main h1")).toHaveText("zudo-webui");
+  await expect(page.locator("body")).toHaveCSS("background-color", dark);
+  await page.getByRole("link", { name: "使い方から読み始める" }).click();
   await expect(page.locator("article.zd-content p").first()).toHaveCSS(
     "font-size",
     "17px",
   );
+  await page.goto("http://127.0.0.1:4398/components/");
+  await expect(page.locator(".zui-sample .zui-prose").first()).toHaveCSS(
+    "background-color",
+    dark,
+  );
   await page.close();
+});
+
+test("keyboard density control updates only the outer actions", async ({
+  page,
+}) => {
+  await page.goto("/components/density/");
+  const control = page.getByRole("combobox", { name: "ツールバーの密度" });
+  const actions = page.frameLocator("iframe").first().locator(".zui-action");
+  await expect(actions.first()).toHaveCSS("height", "28px");
+  await control.press("End");
+  await expect(actions.first()).toHaveCSS("height", "36px");
+  await control.press("Home");
+  await expect(actions.first()).toHaveCSS("height", "28px");
+  await expect(actions.last()).toHaveCSS("height", "36px");
 });
 
 test("keyboard routes and loaded local fonts", async ({ page }) => {
@@ -203,8 +224,9 @@ test("keyboard routes and loaded local fonts", async ({ page }) => {
     ).toBeTruthy();
   }
   const link = page
-    .getByRole("navigation")
-    .getByRole("link", { name: "コンポーネント" });
+    .locator("header[data-header]")
+    .getByRole("link", { name: "コンポーネント", exact: true })
+    .filter({ visible: true });
   await link.focus();
   await expect(link).toBeFocused();
   await link.press("Enter");

@@ -6,7 +6,7 @@
 
 ## 移転表
 
-従来の `/docs/<名前>/` からの対応。既存の全 h2 の文言とフラグメントを維持する。たとえば `/docs/layout/#tree` は `/docs/getting-started/layout/#tree` になる。リダイレクトと検索・配備の設定は統合時に合わせる。
+従来の `/docs/<名前>/` からの対応。既存の全 h2 の文言とフラグメントを維持する。たとえば `/docs/layout/#tree` は `/docs/getting-started/layout/#tree` になる。移転表は scripts/routes.mjs で管理する。静的出力には Workers 用の _redirects と、単純なサーバーで使う検索対象外の転送ページを生成する。
 
 | 名前 | 移転先 |
 | --- | --- |

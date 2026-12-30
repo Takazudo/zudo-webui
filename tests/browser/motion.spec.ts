@@ -1,8 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 async function start(page: Page) {
-  await page.goto("/");
+  await page.goto("/components/");
   await expect(
-    page.getByRole("searchbox", { name: "目次を検索" }),
+    page.getByRole("searchbox", { name: "Search components by name" }),
   ).toBeVisible();
   await expect(page.locator(".zui-route-status")).toHaveCount(1);
   await expect(page.locator("[name=zfb-view-transitions-enabled]")).toHaveCount(
@@ -32,14 +32,14 @@ for (const delay of [80, 300])
     await start(page);
     const data = await (await page.request.get("/components/motion/")).text();
     const response = Promise.withResolvers<void>();
-    await page.route("**/components/motion/", async (route) => {
+    await page.route(/\/components\/motion\/?$/, async (route) => {
       await response.promise;
       await route.fulfill({ body: data, contentType: "text/html" });
     });
     const time = new Date("2026-01-01T00:00:00Z");
     await page.clock.install({ time });
     await page.clock.pauseAt(new Date(time.getTime() + 1000));
-    const requested = page.waitForRequest("**/components/motion/");
+    const requested = page.waitForRequest(/\/components\/motion\/?$/);
     await page.evaluate(() => {
       const indicator =
         document.querySelector<HTMLElement>(".zui-route-status")!;
@@ -59,7 +59,7 @@ for (const delay of [80, 300])
         { once: true },
       );
       document
-        .querySelector<HTMLAnchorElement>('main a[href="/components/motion/"]')!
+        .querySelector<HTMLAnchorElement>('main a[href="/components/motion"]')!
         .click();
     });
     await requested;
@@ -102,11 +102,11 @@ test("real clock observes loading at 150ms while the response is outstanding", a
 }) => {
   await start(page);
   const response = Promise.withResolvers<void>();
-  await page.route("**/components/motion/", async (route) => {
+  await page.route(/\/components\/motion\/?$/, async (route) => {
     await response.promise;
     await route.continue();
   });
-  const requested = page.waitForRequest("**/components/motion/");
+  const requested = page.waitForRequest(/\/components\/motion\/?$/);
   const sample = page.evaluate(
     () =>
       new Promise<{ at: number; onset: number; visible: boolean }>(
@@ -135,7 +135,7 @@ test("real clock observes loading at 150ms while the response is outstanding", a
           );
           document
             .querySelector<HTMLAnchorElement>(
-              'main a[href="/components/motion/"]',
+              'main a[href="/components/motion"]',
             )!
             .click();
         },
@@ -182,10 +182,7 @@ for (const native of [true, false])
           }),
         );
       await start(page);
-      await page
-        .getByRole("button", { name: /「コンポーネント」を/ })
-        .press("Enter");
-      const link = page.getByRole("link", { name: "Motion", exact: true });
+      const link = page.locator('main a[href="/components/motion"]');
       const fragment = "ページ遷移を確認する";
       await link.evaluate(
         (a, fragment) =>
@@ -203,7 +200,7 @@ for (const native of [true, false])
         .evaluate((el) => el.classList.add("zui-arrive"));
       await expect(page.locator("main")).toHaveCSS("animation-name", "none");
       await page.goBack();
-      await expect(page).toHaveURL("/");
+      await expect(page).toHaveURL("/components/");
       await expect(page.locator("main")).toBeFocused();
       await page.goForward();
       await expect(page.locator("#" + fragment)).toBeFocused();
@@ -217,17 +214,14 @@ test("a superseded request cannot replace the destination or leave it busy", asy
 }) => {
   await start(page);
   const gate = Promise.withResolvers<void>();
-  await page.route("**/components/motion/", async (route) => {
+  await page.route(/\/components\/motion\/?$/, async (route) => {
     await gate.promise;
     await route.continue();
   });
-  await page
-    .getByRole("button", { name: /「コンポーネント」を/ })
-    .press("Enter");
-  await page.getByRole("link", { name: "Motion", exact: true }).click();
+  await page.locator('main a[href="/components/motion"]').click();
   await expect(page.locator(".zui-route-status")).toBeVisible();
-  await page.getByRole("link", { name: "Tree", exact: true }).click();
-  await expect(page).toHaveURL("/components/tree/");
+  await page.locator('main a[href="/components/tree"]').click();
+  await expect(page).toHaveURL(/\/components\/tree\/?$/);
   gate.resolve();
   await expect(page.locator("main")).toBeFocused();
   await expect(page.locator(".zui-route-status")).toHaveCount(1);

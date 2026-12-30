@@ -48,6 +48,7 @@ jobs:
           pnpm test
           pnpm build
           pnpm check:links
+          node scripts/check-assets.mjs
           node tools/deploy/cf-site.mjs deploy ./dist --dry-run --no-provision
       - name: Release contracts
         run: |
@@ -56,6 +57,8 @@ jobs:
       - name: Test the built site
         run: |
           pnpm exec playwright install --with-deps chromium --only-shell
+          pnpm build:packages
+          pnpm test:packages
           pnpm test:e2e
           pnpm exec playwright test -c tests/docs.playwright.ts
           pnpm exec playwright test -c tests/examples.playwright.ts
