@@ -52,7 +52,7 @@ test("compiled Wind spacing follows the nearest density in either direction", as
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 test("standalone sample fits without a consumer reset", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/components/preview/?slug=density&variant=Nested");
   const sample = await page.locator(".zui-sample").evaluate((e) => e.outerHTML);
   await page.goto("/zudo-ui.css");
   await page.setContent(
@@ -225,3 +225,128 @@ test.describe("narrow workbench", () => {
     }
   });
 });
+
+test("the standalone and preview sheets define all referenced zui tokens", async ({
+  request,
+}) => {
+  for (const path of ["/zudo-ui.css", "/_zudo-sg/preview.css"]) {
+    const css = await (await request.get(path)).text();
+    const defined = new Set([...css.matchAll(/(--[\w-]+):/g)].map((m) => m[1]));
+    const uses = [...css.matchAll(/var\((--[\w-]+-zui-[\w-]+)/g)].map(
+      (m) => m[1],
+    );
+    expect(uses.length).toBeGreaterThan(100);
+    expect(uses.filter((name) => !defined.has(name))).toEqual([]);
+  }
+});
+
+for (const width of [390, 1440])
+  test(
+    "Nested controls, long prose and canvas at " + width,
+    async ({ browser }) => {
+      test.setTimeout(90000);
+      const page = await browser.newPage({
+        viewport: { width, height: width === 390 ? 844 : 900 },
+        hasTouch: width === 390,
+        locale: "ja",
+        colorScheme: "light",
+      });
+      try {
+        await page.goto("http://127.0.0.1:4398/components/density/");
+        const frame = page.frameLocator("iframe").first();
+        const sample = frame.locator(".zui-sample");
+        const control = page.getByRole("combobox", {
+          name: "ツールバーの密度",
+        });
+        await expect(sample).toHaveAttribute("data-density", "compact");
+        for (const mode of ["dark", "light"] as const) {
+          await page.emulateMedia({ colorScheme: mode });
+          await expect(frame.locator("html")).toHaveAttribute(
+            "data-theme",
+            mode,
+          );
+          for (const density of ["standard", "compact"]) {
+            await control.selectOption(density);
+            await expect(sample).toHaveAttribute("data-density", density);
+            for (const root of [16, 20, 24]) {
+              const measurements = await sample.evaluate(async (el, root) => {
+                document.documentElement.style.fontSize = root + "px";
+                await document.fonts.ready;
+                const article = el.querySelector("article")!;
+                const primary = el.querySelector("nav a")!;
+                const nested = article.querySelector("a")!;
+                // A drawing with a fixed origin and one grid step on each axis.
+                const canvas = document.createElement("div");
+                canvas.className = "zui-canvas";
+                canvas.style.cssText =
+                  "position:relative;width:48px;height:48px";
+                canvas.innerHTML =
+                  '<i style="position:absolute;inset:var(--size-zui-canvas-unit);"></i>';
+                article.append(canvas);
+                const results = [1, 1.5].map((scale) => {
+                  article.style.setProperty(
+                    "--text-zui-prose-body",
+                    1.0625 * scale + "rem",
+                  );
+                  const mark =
+                    canvas.firstElementChild!.getBoundingClientRect();
+                  const origin = canvas.getBoundingClientRect();
+                  return {
+                    text: getComputedStyle(article).fontSize,
+                    inset: getComputedStyle(el).paddingTop,
+                    paragraph: getComputedStyle(article).paddingTop,
+                    gap: getComputedStyle(el).gap,
+                    item: getComputedStyle(primary.parentElement!).gap,
+                    min: [primary, nested].map(
+                      (e) => getComputedStyle(e).minHeight,
+                    ),
+                    height: [primary, nested].map(
+                      (e) => e.getBoundingClientRect().height,
+                    ),
+                    point: [mark.x - origin.x, mark.y - origin.y, mark.width],
+                    fits:
+                      document.documentElement.scrollWidth <= innerWidth &&
+                      primary.getBoundingClientRect().bottom <=
+                        article.getBoundingClientRect().top &&
+                      nested.getBoundingClientRect().bottom <= origin.top,
+                  };
+                });
+                canvas.remove();
+                article.style.removeProperty("--text-zui-prose-body");
+                return results;
+              }, root);
+              const compact = density === "compact";
+              for (const [i, m] of measurements.entries()) {
+                expect(m).toMatchObject({
+                  inset: root * (compact ? 0.75 : 1) + "px",
+                  paragraph: root + "px",
+                  gap: root * (compact ? 0.5 : 0.75) + "px",
+                  item: root * (compact ? 0.25 : 0.375) + "px",
+                  min: [compact ? 1.75 : 2.25, 2.25].map(
+                    (v) => Math.max(v * root, width === 390 ? 44 : 0) + "px",
+                  ),
+                  point: [16, 16, 16],
+                  fits: true,
+                });
+                expect(parseFloat(m.text)).toBeCloseTo(
+                  root * 1.0625 * (i ? 1.5 : 1),
+                  3,
+                );
+                expect(m.height).toEqual(measurements[0].height);
+              }
+            }
+          }
+        }
+        for (const w of [879, 880, 881, 1071, 1072, 1073]) {
+          await page.setViewportSize({ width: w, height: 900 });
+          await expect
+            .poll(() =>
+              page.evaluate(() => document.documentElement.scrollWidth),
+            )
+            .toBe(w);
+        }
+      } finally {
+        await page.close();
+      }
+    },
+  );
