@@ -1,0 +1,92 @@
+name: Doc mobile comparison 31
+on:
+  push:
+    branches: [verify/zwebui-31-v-f51344a6]
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    if: >-
+      github.event_name == 'push' &&
+      github.repository == 'Takazudo/zudo-webui' &&
+      github.event.repository.id == 1513536111 && !github.event.repository.fork &&
+      github.ref == 'refs/heads/verify/zwebui-31-v-f51344a6' &&
+      github.event.created && !github.event.deleted && !github.event.forced &&
+      github.event.before == '0000000000000000000000000000000000000000' &&
+      github.event.after == github.sha && github.run_attempt == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify lineage and scope before setup
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$GITHUB_REF" = refs/heads/verify/zwebui-31-v-f51344a6
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          head=f51344a626d69686b19d57fa1406d606cb4a1464
+          base=b00bd3cb8879a0ac97eeb852d21f8b2c6e8f55d3
+          test "$(git show -s --format=%P HEAD)" = "$head"
+          test "$(git rev-parse origin/feat/zwebui-adopt-261231-i-packages)" = "$head"
+          test "$(git rev-parse origin/develop)" = "$base"
+          test "$(git rev-parse HEAD~1^{tree})" = d8f93cde8bcc87c69d5fd4c443013e76e8e45eec
+          test "$(git rev-parse HEAD~3)" = 44acf2a9190e7dacb584548552c2def0af62d403
+          test "$(git rev-parse HEAD~3^{tree})" = 6ab485dc39de5c8d164e75bdb7f06b184a5b7879
+          test "$(git rev-parse HEAD~4)" = "$base"
+          test "$(git rev-parse HEAD~4^{tree})" = 9a61ac559f2ac58f3397b50061548f6d4bbac1cf
+          test "$(git diff --no-renames --name-status HEAD^ HEAD)" = $'A\t.github/workflows/visual-proof-31.yml\nA\tscripts/visual-proof-31.mjs'
+          for file in .github/workflows/visual-proof-31.yml scripts/visual-proof-31.mjs; do
+            test "$(git ls-tree HEAD -- "$file" | cut -d' ' -f1)" = 100644
+          done
+          test -z "$(git status --porcelain)"
+      - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c
+        with:
+          version: 2026.12.20
+          cache: false
+      - name: Compare the two locked builds on the same host
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(node -v)" = v26.15.0
+          test "$(pnpm -v)" = 12.29.0
+          test "$(npm -v)" = 11.21.3
+          mkdir "$RUNNER_TEMP/doc31"
+          for rev in HEAD~3 HEAD~1; do
+            site="$RUNNER_TEMP/doc31/site"
+            mkdir "$site"
+            git archive "$rev" | tar -x -C "$site"
+            (
+              cd "$site"
+              pnpm install --frozen-lockfile
+              pnpm --dir tests/consumers install --frozen-lockfile
+              pnpm --dir tools/deploy install --frozen-lockfile
+              pnpm build
+              pnpm check:links
+              pnpm build:packages
+              if [[ "$rev" == HEAD~3 ]]; then
+                pnpm exec playwright install --with-deps chromium --only-shell
+              fi
+              for pkg in webui create-zudo-webui; do
+                pnpm --dir "packages/$pkg" pack --pack-destination "$site"
+              done
+              tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --mode='u+rwX,go+rX,go-w' -cf site.tar dist
+            )
+            mv "$site" "$RUNNER_TEMP/doc31/$rev"
+          done
+          node scripts/visual-proof-31.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: doc31-${{ github.sha }}
+          path: ${{ runner.temp }}/doc31/proof/
+          archive: true
+          compression-level: 0
+          if-no-files-found: error
+          include-hidden-files: false
+          overwrite: false
+          retention-days: 1
