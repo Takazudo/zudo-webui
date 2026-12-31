@@ -16,6 +16,9 @@ import {
   push,
   merger,
   protection,
+  mainProtection,
+  mainRuleset,
+  readMainRules,
   checksId,
   runIdentity,
   uniqueRun,
@@ -85,6 +88,10 @@ async function inspect(ctx) {
     commit.files.map((f) => [f.filename, f.status]).sort(),
   );
   const run = await api("actions/runs/" + op);
+  // Recheck the head after the PR reads, together with all effective rules.
+  const rules = await readMainRules(env.GH_TOKEN);
+  const revision = await api("rulesets/" + mainRuleset);
+  mainProtection(await api("branches/main"), sha, rules, policy, revision);
   runIdentity(run, sha, ctx.tree, true);
   assert.equal(run.id, op);
   return { run, pr: pr.number, policy: digest(policy) };

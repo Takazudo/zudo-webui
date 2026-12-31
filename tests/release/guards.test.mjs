@@ -168,6 +168,10 @@ test("protection pin, required checks, tag scope and main must not drift", () =>
     protection: { required_status_checks: { contexts: ["verify"] } },
   };
   protection(branch, sha, rule, pin);
+  for (const updated_at of [iso(120000), "2025-02-30T00:00:00Z", "invalid"])
+    assert.throws(() =>
+      protection(branch, sha, { ...rule, updated_at }, { ...pin, updated_at }),
+    );
   for (const change of [
     { enforcement: "disabled" },
     { updated_at: iso(1) },
