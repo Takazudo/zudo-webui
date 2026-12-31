@@ -47,9 +47,10 @@ node tools/release/rehearse.mjs --package zudo-webui --verify 0.1.0
 
 ## 管理担当の確認
 
-- [npm Trusted Publisher](https://docs.npmjs.com/trusted-publishers/) を **名前ごとに** Takazudo / zudo-webui / `publish-webui.yml`、environment なし、直接 publish 許可、独立した dist-tag 管理権限なしで確認する。GitHub-hosted runner、Node 22.14.0 以上、npm 11.5.1 以上が必要。新規設定の初回成功期限は 2 日。保存時点で成功とは扱わない。登録が必要な場合に限り管理担当が名前ごとに 0.0.0-stage を一度だけ確認・登録する。安定版の事前登録、手動公開、長期トークンは禁止。
+- [npm Trusted Publisher](https://docs.npmjs.com/trusted-publishers/) を **名前ごとに** Takazudo / zudo-webui / `publish-webui.yml`、environment なし、直接 publish 許可、独立した dist-tag 管理権限なしで確認する。GitHub-hosted runner、Node 22.14.0 以上、npm 11.5.1 以上が必要。新規設定の初回成功期限は 2 日。保存時点で成功とは扱わない。登録が必要な場合に限り管理担当が名前ごとに予約状況を確認する。提出済みの 0.0.0-stage の承認・再申請は行わない。安定版の事前登録、手動公開、長期トークンは禁止。
 - main の保護と実際の必須 checks（verify を含む）、develop の保護、公開元の変更権限を確認。タグ規則はリポジトリの active ruleset で `refs/tags/zudo-webui-v*`、`refs/tags/create-zudo-webui-v*`、`refs/tags/zudo-webui-attempt/**/*` を対象に update / deletion を制限し、creation 制限・除外・bypass なし。
-- 読取権限では bypass が見えない場合がある。管理担当が確認した規則の数値 `id`、原文の UTC `updated_at`、main の必須コンテキスト名配列 `checks` を持つ JSON オブジェクトを **別のレビュー PR** で `tools/release/policy.json` として固定する。未確認値、仮の値、自動更新は禁止。欠落や差異は公開を停止する。
+- 各段階で main の先端 SHA と保護を再読する。`branches/main` の classic 設定だけでは ruleset を判定できない。`rules/branches/main` の全適用規則を確認し、対象リポジトリの branch ruleset の ID・更新時刻・main/develop への適用・有効な規則との一致、通常マージ可能な PR 必須（承認数 0）、削除・非 fast-forward 禁止、GitHub Actions の verify 必須を確認する。classic が無効かつ空でもこの検査は省略しない。有効な classic の checks（app_id）と ruleset の checks（integration_id）は GitHub Actions に限定し、同じ発行元の同名チェックをまとめた和集合を `checks` と完全照合する。名前だけの classic 情報、取得漏れ、重複矛盾、時刻ずれ、未知の規則は HOLD。独立した Host checks の成功も別に必要。
+- branch ruleset の ID をタグ設定に流用しない。読取権限では bypass が見えない場合がある。管理担当が確認した規則の数値 `id`、原文の UTC `updated_at`、main の必須コンテキスト名配列 `checks` を持つ JSON オブジェクトを **別のレビュー PR** で `tools/release/policy.json` として固定する。未確認値、仮の値、自動更新は禁止。欠落や差異は公開を停止する。
 
 ## 公開と事後監査
 

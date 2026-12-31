@@ -87,15 +87,17 @@ export function merger(env, event, commit, pr, row) {
 export function protection(branch, sha, rule, pin) {
   same(branch, { name: "main", protected: true });
   assert.equal(branch.commit.sha, sha, "stale main");
-  assert(pin.checks.includes("verify"));
-  assert.deepEqual(
-    [...branch.protection.required_status_checks.contexts].sort(),
-    [...pin.checks].sort(),
-  );
+  assert(Array.isArray(pin.checks) && pin.checks.includes("verify"));
+  assert(Number.isSafeInteger(pin.id) && pin.id > 0);
+  assert.match(pin.updated_at, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/);
+  const updated = Date.parse(pin.updated_at);
   assert(
-    Number.isSafeInteger(pin.id) &&
-      pin.id > 0 &&
-      Number.isFinite(Date.parse(pin.updated_at)),
+    updated <= Date.now() &&
+      new Date(updated).toISOString() ===
+        (pin.updated_at.includes(".")
+          ? pin.updated_at
+          : pin.updated_at.replace("Z", ".000Z")),
+    "tag policy revision",
   );
   same(rule, {
     id: pin.id,
@@ -106,7 +108,8 @@ export function protection(branch, sha, rule, pin) {
     enforcement: "active",
   });
   // A read-only token can omit bypass_actors. The reviewed admin revision is mandatory.
-  assert.deepEqual(rule.bypass_actors ?? [], []);
+  if (Object.hasOwn(rule, "bypass_actors"))
+    assert.deepEqual(rule.bypass_actors, []);
   assert.deepEqual(rule.rules.map((x) => x.type).sort(), [
     "deletion",
     "update",
@@ -117,6 +120,152 @@ export function protection(branch, sha, rule, pin) {
     "refs/tags/zudo-webui-attempt/**/*",
     "refs/tags/zudo-webui-v*",
   ]);
+}
+// The effective endpoint only returns active rules applying to the queried
+// branch. The reviewed repository ruleset must itself still enforce verify.
+export const mainRuleset = 30967796;
+const actionsApp = 15368;
+
+/**
+ * @param {ApiRecord} branch
+ * @param {string} sha
+ * @param {unknown} rules
+ * @param {ApiRecord} pin
+ * @param {ApiRecord} revision
+ */
+export function mainProtection(branch, sha, rules, pin, revision) {
+  same(revision, {
+    id: mainRuleset,
+    updated_at: "2026-12-31T10:06:22.373Z",
+    target: "branch",
+    enforcement: "active",
+    source: repo,
+    source_type: "Repository",
+  });
+  assert(
+    Date.parse(revision.updated_at) <= Date.now(),
+    "future branch revision",
+  );
+  if (Object.hasOwn(revision, "bypass_actors"))
+    assert.deepEqual(revision.bypass_actors, []);
+  assert.deepEqual(revision.conditions.ref_name.exclude, []);
+  assert.deepEqual([...revision.conditions.ref_name.include].sort(), [
+    "refs/heads/develop",
+    main,
+  ]);
+  assert(
+    Array.isArray(revision.rules) && revision.rules.length === 4,
+    "branch rule count",
+  );
+  same(branch, { name: "main", protected: true });
+  assert.equal(branch.commit.sha, sha, "stale main");
+  const classic = branch.protection;
+  const { contexts, checks } = classic.required_status_checks;
+  assert.equal(typeof classic.enabled, "boolean");
+  assert(Array.isArray(contexts) && Array.isArray(checks));
+  assert(
+    classic.enabled || (!contexts.length && !checks.length),
+    "disabled classic checks",
+  );
+  assert(Array.isArray(pin.checks) && pin.checks.includes("verify"));
+  const required = new Set();
+  /** @param {unknown} rows @param {"app_id" | "integration_id"} field */
+  function add(rows, field) {
+    assert(Array.isArray(rows));
+    const local = new Set();
+    for (const row of rows) {
+      assert(
+        typeof row.context === "string" &&
+          row.context.trim() === row.context &&
+          row.context.length,
+      );
+      assert(!local.has(row.context), "duplicate check");
+      assert(
+        !Object.hasOwn(row, field === "app_id" ? "integration_id" : "app_id"),
+        "ambiguous publisher",
+      );
+      assert.equal(row[field], actionsApp, "check publisher");
+      local.add(row.context);
+      required.add(row.context);
+    }
+    return [...local].sort();
+  }
+  assert.deepEqual(
+    add(checks, "app_id"),
+    [...contexts].sort(),
+    "classic check identities",
+  );
+  assert(Array.isArray(rules), "effective main rules");
+  const seen = new Set();
+  for (const rule of rules) {
+    const { ruleset_id: id, type, parameters: params } = rule;
+    same(rule, { ruleset_source: repo, ruleset_source_type: "Repository" });
+    assert(Number.isSafeInteger(id) && id > 0 && id !== pin.id);
+    const key = id + ":" + type;
+    assert(!seen.has(key), "duplicate rule");
+    seen.add(key);
+    if (id === mainRuleset) {
+      const matching = revision.rules.filter((entry) => entry.type === type);
+      assert.equal(matching.length, 1, "missing branch rule");
+      assert.deepEqual(params, matching[0].parameters, "branch parameters");
+    }
+    switch (type) {
+      case "required_status_checks": {
+        assert.equal(
+          typeof params.strict_required_status_checks_policy,
+          "boolean",
+        );
+        const names = add(params.required_status_checks, "integration_id");
+        assert(
+          names.length && (id !== mainRuleset || names.includes("verify")),
+          "required verify",
+        );
+        break;
+      }
+      case "pull_request":
+        if (id === mainRuleset)
+          assert.equal(
+            params.required_approving_review_count,
+            0,
+            "main PR approval policy",
+          );
+        assert(
+          Number.isSafeInteger(params.required_approving_review_count) &&
+            params.required_approving_review_count >= 0 &&
+            params.required_approving_review_count <= 6,
+        );
+        assert(
+          Array.isArray(params.allowed_merge_methods) &&
+            params.allowed_merge_methods.includes("merge"),
+          "normal PR merge",
+        );
+        for (const field of [
+          "dismiss_stale_reviews_on_push",
+          "require_code_owner_review",
+          "require_last_push_approval",
+          "required_review_thread_resolution",
+        ])
+          assert.equal(typeof params[field], "boolean", field);
+        break;
+      case "deletion":
+      case "non_fast_forward":
+        break;
+      default:
+        throw Error("unreviewed main rule");
+    }
+  }
+  for (const type of [
+    "required_status_checks",
+    "pull_request",
+    "deletion",
+    "non_fast_forward",
+  ])
+    assert(seen.has(mainRuleset + ":" + type), "missing main rule " + type);
+  assert.deepEqual(
+    [...required].sort(),
+    [...pin.checks].sort(),
+    "effective required checks",
+  );
 }
 /**
  * @param {ApiRecord} run

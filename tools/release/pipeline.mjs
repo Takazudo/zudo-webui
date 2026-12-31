@@ -16,6 +16,8 @@ import {
   push,
   merger,
   protection,
+  mainProtection,
+  mainRuleset,
   checksId,
   runIdentity,
   uniqueRun,
@@ -85,6 +87,10 @@ async function inspect(ctx) {
     commit.files.map((f) => [f.filename, f.status]).sort(),
   );
   const run = await api("actions/runs/" + op);
+  // Recheck the head after the PR reads, together with all effective rules.
+  const rules = await readMainRules(env.GH_TOKEN);
+  const revision = await api("rulesets/" + mainRuleset);
+  mainProtection(await api("branches/main"), sha, rules, policy, revision);
   runIdentity(run, sha, ctx.tree, true);
   assert.equal(run.id, op);
   return { run, pr: pr.number, policy: digest(policy) };
@@ -317,5 +323,27 @@ async function publisher(mode) {
   await claimed(ctx, binding);
   await inspect(ctx);
   return finalize(ctx);
+}
+// Reject partial or stale rule snapshots. Never follow a pagination URL
+// with the workflow token or fall back to classic protection alone.
+/** @param {string | undefined} token @param {typeof fetch} get */
+export async function readMainRules(token, get = fetch) {
+  const path =
+    "https://api.github.com/repos/" +
+    repo +
+    "/rules/branches/main?per_page=100";
+  assert(token, "missing GitHub token");
+  const response = await get(path, {
+    redirect: "error",
+    signal: AbortSignal.timeout(25000),
+    headers: { Authorization: "Bearer " + token, "Cache-Control": "no-cache" },
+  });
+  assert.equal(response.status, 200, "effective main rules");
+  assert(!response.headers.has("link"), "paginated main rules");
+  const date = Date.parse(response.headers.get("date") ?? "");
+  assert(Math.abs(Date.now() - date) <= 60000, "main rules clock");
+  const rules = await response.json();
+  assert(Array.isArray(rules) && rules.length < 100, "incomplete main rules");
+  return rules;
 }
 if (import.meta.main) await publisher(process.argv[2]);
