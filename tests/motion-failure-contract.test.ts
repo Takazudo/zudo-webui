@@ -161,21 +161,49 @@ test("a synchronous prepare failure leaves no delayed busy indicator", async () 
     throw failure;
   });
   install(prepare);
-  // EventTarget may report a listener exception to Window or propagate it.
-  function onError(event: ErrorEvent) {
-    if (event.error === failure) event.preventDefault();
-  }
-  window.addEventListener("error", onError);
-  try {
-    request();
-  } catch (error) {
-    expect(error).toBe(failure);
-  } finally {
-    window.removeEventListener("error", onError);
-  }
+  expectPrepareError(failure);
   expect(prepare).toHaveBeenCalledTimes(1);
   vi.advanceTimersByTime(120);
   const hiddenAfterFailure = indicator.hidden;
   await navigate();
   expect(hiddenAfterFailure).toBe(true);
+});
+
+function expectPrepareError(failure: Error) {
+  let reported: unknown;
+  // EventTarget may report a listener exception to Window or propagate it.
+  function onError(event: ErrorEvent) {
+    if (event.error === failure) {
+      reported = event.error;
+      event.preventDefault();
+    }
+  }
+  window.addEventListener("error", onError);
+  try {
+    request();
+  } catch (error) {
+    reported = error;
+  } finally {
+    window.removeEventListener("error", onError);
+  }
+  expect(reported).toBe(failure);
+}
+
+test("a throwing prepare cannot cancel a reentrant request", async () => {
+  const failure = new Error("outer prepare failed");
+  let next!: ReturnType<typeof request>;
+  install(
+    vi.fn().mockImplementationOnce(() => {
+      next = request();
+      throw failure;
+    }),
+  );
+  expectPrepareError(failure);
+  vi.advanceTimersByTime(119);
+  expect(indicator.hidden).toBe(true);
+  vi.advanceTimersByTime(1);
+  expect(indicator.hidden).toBe(false);
+  next.controller.abort();
+  expect(indicator.hidden).toBe(true);
+  await navigate();
 });
