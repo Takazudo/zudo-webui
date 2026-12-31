@@ -156,23 +156,20 @@ function context(sha) {
 }
 /** @typedef {ReturnType<typeof context>} Context */
 
-/** @param {string} path @param {string} [etag] */
-async function request(path, etag) {
-  if (etag !== undefined) assert.equal(path, release);
+// Read-only even when the caller has write access. GitHub Releases does
+// not document atomic conditional updates. Never probe that with a write.
+/** @param {string} path */
+async function request(path) {
   const response = await fetch(
     "https://api.github.com/repos/" + repo + "/" + path,
     {
       redirect: "error",
       signal: AbortSignal.timeout(25000),
-      method: etag === undefined ? "GET" : "PATCH",
+      method: "GET",
       headers: {
         Authorization: "Bearer " + requiredEnv("GH_TOKEN"),
         "Cache-Control": "no-cache",
-        ...(etag === undefined
-          ? {}
-          : { "Content-Type": "application/json", "If-Match": etag }),
       },
-      body: etag === undefined ? undefined : JSON.stringify({ draft: false }),
     },
   );
   assert.equal(response.status, 200, "GitHub " + path + " " + response.status);
@@ -477,31 +474,48 @@ async function published(ctx) {
   install(result.raw, row);
 }
 
-/** @param {Fields} draft @param {Fields} expected */
-export function originalDraft(draft, expected) {
+/** @param {Fields} draft @param {Fields} expected @param {string} pinnedRevision */
+export function checkDraft(draft, expected, pinnedRevision) {
   same(draft, { id: draftId });
-  assert.equal(
-    digest(revision(draft, expected)),
-    rev,
-    "consumed draft revision",
-  );
+  const state = revision(draft, expected);
+  assert.equal(digest(state), pinnedRevision, "consumed draft revision");
+  return state;
 }
 
-/** @param {Context} ctx */
-async function snapshot(ctx) {
+/** @param {Fields} expected @param {string} pinnedRevision */
+async function snapshot(expected, pinnedRevision) {
   const matches = (await list("releases?per_page=100")).filter(
-    (r) => r.tag_name === ctx.draft.tag_name,
+    (r) => r.tag_name === expected.tag_name,
   );
   assert.equal(matches.length, 1);
-  originalDraft(matches[0], ctx.draft);
+  checkDraft(matches[0], expected, pinnedRevision);
   assert.deepEqual(await list(release + "/assets"), []);
-  const response = await request(release);
-  originalDraft(object(response.data), ctx.draft);
+  const { data, etag } = await request(release);
+  const state = checkDraft(object(data), expected, pinnedRevision);
+  // A weak validator cannot be used for strong comparison (RFC 9110 §13.1.1).
   assert(
-    response.etag && /^(?:W\/)?"[a-zA-Z0-9_-]+"$/.test(response.etag),
-    "missing draft validator",
+    typeof etag === "string" && /^"[a-zA-Z0-9_-]+"$/.test(etag),
+    "HOLD: missing, weak or invalid draft validator",
   );
-  return { etag: response.etag, node: object(response.data).node_id };
+  return { etag, state };
+}
+
+/**
+ * Even two identical strong validators cannot rule out a later edit or a
+ * server that ignores preconditions. No input, flag or header enables writes.
+ * @param {Fields} expected
+ * @param {string} pinnedRevision
+ * @param {() => Promise<void>} recheck
+ */
+export async function reviewWindow(expected, pinnedRevision, recheck) {
+  const initial = await snapshot(expected, pinnedRevision);
+  await recheck();
+  assert.deepEqual(
+    await snapshot(expected, pinnedRevision),
+    initial,
+    "draft changed",
+  );
+  throw new Error("HOLD: atomic release update is not guaranteed");
 }
 
 async function recover() {
@@ -515,27 +529,11 @@ async function recover() {
   const ctx = context(sha);
   await current(ctx);
   await historical(ctx);
-  const initial = await snapshot(ctx);
-  await published(ctx);
-  await historical(ctx);
-  await current(ctx);
-  assert.deepEqual(await snapshot(ctx), initial, "draft changed");
-  // A single conditional request. A timeout, ambiguous result or failed
-  // readback consumes this route and requires independent investigation.
-  const result = await request(release, initial.etag);
-  for (const item of [
-    object(result.data),
-    await get(release),
-    await get("releases/tags/" + ctx.draft.tag_name),
-  ]) {
-    same(item, {
-      ...ctx.draft,
-      id: draftId,
-      node_id: initial.node,
-      draft: false,
-      assets: [],
-    });
-    assert(item.published_at);
-  }
+  await reviewWindow(ctx.draft, rev, async () => {
+    await published(ctx);
+    await historical(ctx);
+    await current(ctx);
+  });
 }
-if (import.meta.main) await recover();
+// The dormant template must not launch a live preflight or a mutation.
+if (import.meta.main) throw new Error("HOLD: UI 0.1.0 recovery is disabled");

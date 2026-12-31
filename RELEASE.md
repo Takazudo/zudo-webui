@@ -81,7 +81,13 @@ PR、merge SHA、両 run と attempt、artifact ID と digest、タグ object、
 
 公開元は `4f942b4fd72511eb4a37265922666dc5d9d18ba5`。発行 run 53009073685 の初回で submit と verify が成功し、finalize だけが attestation 取得時の 404 で停止した。この版は消費済み。対象は元の draft 505657089 のみ。CLI は進めない。
 
-1. この変更は develop でのソース審査用。実行定義は `tools/release/recover-ui-010.yml` に置き、通常 CI と公開 workflow に接続しない。A と R は実際の失敗ログ、2 本のタグ、元の run と現行の保護、draft の ID・作成者・内容・更新時刻・添付なし、npm の署名と証明、現在の CI を独立に確認する。既に反映済み、証跡期限切れ、不明点がある場合は停止。
-2. **別の owner 承認がない限りここで HOLD**。有効化する場合に限り、同じテンプレートを変更せず `.github/workflows/recover-ui-010.yml` に追加する別のレビュー PR が必要。通常の develop 検査、独立再監査、元の公開 SHA を第一親とする develop から main への通常昇格だけを認める。元の notes・manifest を保持し、復旧用の 6 パス以外は変更しない。main と draft の他の更新を凍結し、Host checks の初回成功と Publish WebUI の gate だけの成功、production 非起動を実際に確認する。
-3. **実行時にも別途 owner が確定した復旧用 main の完全 SHA と対象 draft を明示承認する**。その owner による専用 workflow の初回・初試行のみ。元の公開 SHA は証明対象に固定し、復旧用 main は実行コードの照合だけに使う。両方の証跡、現行の保護、タグと draft を再読する。npm の署名・tar・SLSA・クリーン導入を再検査し、attestation GET の 404 に限り 5 秒間隔で最大 4 回読み取る。
-4. draft の再照合後、同一 ID に対する `draft: false` の PATCH 一回のみ。ETag の一致を求めるが、GitHub がこの API で条件付き更新を保証するとは仮定しない。他の編集を停止できない場合は実行しない。応答・ID・タグからの再読が一致して初めて完了。失敗・応答不明時は証跡を残し、追加操作なしで A の読取調査へ戻す。再 dispatch、再送、元の発行 run の再実行、手編集は禁止。使用後の実行定義の撤去は別途審査する。
+**実行・有効化は HOLD。** GitHub が返した弱い ETag は [If-Match の強い比較](https://www.rfc-editor.org/rfc/rfc9110.html#section-13.1.1) に使えない。強い ETag が二度一致しても、[Release 更新 API](https://docs.github.com/en/rest/releases/releases#update-a-release) が更新時に一致を保証する根拠は未確認。最後の読取後に別の編集が入る可能性がある。書込で機能を試さない。
+
+この変更は develop でのソース審査用。`tools/release/recover-ui-010.yml` を有効化しない。復旧スクリプトは起動時に停止し、GitHub への書込処理を持たない。承認入力・環境変数・応答ヘッダーで停止を解除できない。公式に保証された条件付き更新が確認された場合も、新しい実装の独立審査と owner の承認が必要。
+
+#### 全編集者による凍結案（未承認・未実装）
+
+1. owner は原子的な更新保証を待つか、残る競合リスクを受け入れて以下の案を別途審査するか判断する。明示判断がない場合は HOLD。案の審査開始は実行許可を含まない。
+2. 対象を draft 505657089 の確定一回に限定する。owner が開始時刻、期限、唯一の実行者と対象 SHA を指定。owner、管理者、書込可能な個人・チーム、GitHub Apps、bot、Actions、外部 CI、予約済み・待機中・進行中の処理と各認証経路を列挙する。全員の停止確認と自動処理の静止確認を記録し、main、保護規則、両タグ、Release 本体・添付、npm の版と dist-tag の変更を凍結する。既存権限で確認できない経路、一件でも未確認の編集者、期限切れがあれば中止する。権限・設定は変更しない。
+3. A・R の別レビューと対象 head の CI を経て、元の初回 run、両 SHA、保護、タグ、draft の ID・node・作成者・本文・更新時刻・添付なし、npm の署名・tar・SLSA・導入を再照合する。凍結は未申告の並行編集や最終読取後の競合、応答喪失を防げない。この残余リスク、対象、期限、単回の処理を owner が実行時に別途明示承認しない限り進めない。既存の手編集禁止は維持する。
+4. 凍結中に A が ID とタグの両方から読み、公開日時、内容、添付、参照先、監査記録と npm の不変性を突き合わせる。応答喪失、未反映、矛盾、期限超過では成否を推定せず証跡を保全し、未確定のまま owner に戻す。再送・再実行・再 dispatch はしない。凍結解除は照合後に owner が明示判断する。CLI は別の承認まで保留する。
