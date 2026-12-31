@@ -78,6 +78,36 @@ export function merger(env, event, commit, pr, row) {
   assert.deepEqual(commit.files.map((f) => f.filename).sort(), expected);
   assert(commit.files.every((f) => f.status === "added"));
 }
+
+// Reviewed pins stay canonical UTC. GitHub may serialize the same instant
+// with a numeric offset. Never round fractions or infer an unknown offset.
+/** @param {unknown} actual @param {unknown} pin */
+function checkRulesetRevision(actual, pin) {
+  assert(
+    typeof actual === "string" && typeof pin === "string" && pin.length === 24,
+    "ruleset timestamps",
+  );
+  const match =
+    /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3})(Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.exec(
+      actual,
+    );
+  assert(match && match[2] !== "-00:00", "ruleset timestamp or offset");
+  // Date.parse normalizes e.g. February 30 and 24:00. Reject those before
+  // applying the offset, even when they would resolve to the pinned instant.
+  const wall = match[1] + "Z";
+  const local = Date.parse(wall);
+  assert(
+    Number.isFinite(local) && new Date(local).toISOString() === wall,
+    "ruleset calendar",
+  );
+  const instant = Date.parse(actual);
+  assert(
+    Number.isFinite(instant) && instant <= Date.now(),
+    "ruleset revision time",
+  );
+  assert.equal(new Date(instant).toISOString(), pin, "ruleset revision");
+}
+
 /**
  * @param {ApiRecord} branch
  * @param {string} sha
@@ -89,19 +119,9 @@ export function protection(branch, sha, rule, pin) {
   assert.equal(branch.commit.sha, sha, "stale main");
   assert(Array.isArray(pin.checks) && pin.checks.includes("verify"));
   assert(Number.isSafeInteger(pin.id) && pin.id > 0);
-  assert.match(pin.updated_at, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/);
-  const updated = Date.parse(pin.updated_at);
-  assert(
-    updated <= Date.now() &&
-      new Date(updated).toISOString() ===
-        (pin.updated_at.includes(".")
-          ? pin.updated_at
-          : pin.updated_at.replace("Z", ".000Z")),
-    "tag policy revision",
-  );
+  checkRulesetRevision(rule.updated_at, pin.updated_at);
   same(rule, {
     id: pin.id,
-    updated_at: pin.updated_at,
     source: repo,
     source_type: "Repository",
     target: "tag",
@@ -136,16 +156,12 @@ const actionsApp = 15368;
 export function mainProtection(branch, sha, rules, pin, revision) {
   same(revision, {
     id: mainRuleset,
-    updated_at: "2026-12-31T10:06:22.373Z",
     target: "branch",
     enforcement: "active",
     source: repo,
     source_type: "Repository",
   });
-  assert(
-    Date.parse(revision.updated_at) <= Date.now(),
-    "future branch revision",
-  );
+  checkRulesetRevision(revision.updated_at, "2026-12-31T10:06:22.373Z");
   if (Object.hasOwn(revision, "bypass_actors"))
     assert.deepEqual(revision.bypass_actors, []);
   assert.deepEqual(revision.conditions.ref_name.exclude, []);

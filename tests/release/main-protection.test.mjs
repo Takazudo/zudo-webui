@@ -81,6 +81,26 @@ const revision = {
 function mainProtection(snapshot, head, effective, policy) {
   verifyMain(snapshot, head, effective, policy, revision);
 }
+test("main ruleset timestamps must match the exact reviewed millisecond", () => {
+  const updated_at = "2026-12-31T19:06:22.373+09:00";
+  verifyMain(branch, sha, rules, pin, { ...revision, updated_at });
+  for (const change of [
+    { updated_at: "2026-12-31T19:06:22.372+09:00" },
+    { updated_at: "2026-12-31T19:06:22.374+09:00" },
+    { updated_at: "2026-12-31T10:06:22.373-00:00" },
+    { updated_at: "2026-12-31T10:06:22.373" },
+    { updated_at: "2026-12-31T19:06:22.3739+09:00" },
+    { source_type: "Organization" },
+    { source: "other/repo" },
+  ])
+    assert.throws(() =>
+      verifyMain(branch, sha, rules, pin, {
+        ...revision,
+        updated_at,
+        ...change,
+      }),
+    );
+});
 test("branch rule revision, target, bypass and PR settings remain independent of the tag pin", () => {
   for (const change of [
     { id: pin.id },
