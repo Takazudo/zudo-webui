@@ -104,3 +104,54 @@ test("portal reads theme and density independently, tracks changes and restores 
   expect(target.dataset.density).toBeUndefined();
   expect(target.dataset.theme).toBe("light");
 });
+
+test("every branch of the base token graph terminates at a declared value", () => {
+  function visit(name: string, path: string[]) {
+    if (path.includes(name))
+      throw Error("cycle: " + [...path, name].join(" → "));
+    const value = vars.get(name);
+    if (!value) throw Error("unknown: " + name);
+    for (const [, next] of value.matchAll(/var\((--[\w-]+)/g)) {
+      visit(next, [...path, name]);
+    }
+  }
+  for (const name of names) visit(name, []);
+  for (const row of manifest.UI_TOKEN_VARIANTS) {
+    for (const [, next] of row.value.matchAll(/var\((--[\w-]+)/g)) {
+      visit(next, [row.cssVar]);
+    }
+  }
+});
+
+test("legacy palette aliases are separate from the stable, ordered ramps", () => {
+  const aliases = Array.from(
+    raw.matchAll(/(--palette-zui-[\w-]+): var\((--palette-zui-[\w-]+)\);/g),
+  );
+  expect(aliases.length).toBe(46);
+  expect(new Set(aliases.map((m) => m[1])).size).toBe(aliases.length);
+  const ramps = manifest.UI_PALETTE_COLORS.filter((c) =>
+    /-\d+$/.test(c.cssVar),
+  );
+  expect(aliases.map((m) => m[2]).sort()).toEqual(
+    ramps.map((c) => c.cssVar).sort(),
+  );
+  for (const [, legacy, step] of aliases) {
+    expect(
+      manifest.UI_PALETTE_COLORS.find((row) => row.cssVar === legacy),
+    ).toMatchObject({ group: "swatches", value: "var(" + step + ")" });
+  }
+  for (const family of ["neutral", "brand", "blue", "green", "gold", "red"]) {
+    const prefix = "--palette-zui-" + family + "-";
+    const steps = ramps.filter((c) => c.cssVar.startsWith(prefix));
+    expect(steps.length).toBeGreaterThan(0);
+    let prior = 1;
+    steps.forEach((c, i) => {
+      expect(c.cssVar).toBe(prefix + i);
+      const current = luminance(c.value);
+      expect(current).toBeLessThanOrEqual(prior);
+      prior = current;
+    });
+  }
+  expect(vars.get("--palette-zui-brand-4")).toBe("#895629");
+  expect(vars.get("--palette-zui-brand-3")).toBe("#ae8556");
+});

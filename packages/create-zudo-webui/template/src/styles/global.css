@@ -1,0 +1,61 @@
+@import "@takazudo/zudo-webui/style.css";
+
+main {
+  min-height: 100dvh;
+  background: var(--color-zui-bg);
+  color: var(--color-zui-fg);
+}
+main > header,
+aside,
+form {
+  background: var(--color-zui-panel);
+  padding: var(--spacing-zui-ui-inset);
+  gap: var(--spacing-zui-ui-group);
+}
+h1 {
+  font: 400 1.25rem/1.5 var(--font-zui-display);
+  margin-inline-end: auto;
+  flex-basis: 100%;
+}
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--spacing-zui-ui-inset);
+  padding: var(--spacing-zui-ui-inset);
+  max-width: 68rem;
+  margin-inline: auto;
+  align-items: start;
+}
+@media (min-width: 48rem) {
+  h1 {
+    flex-basis: auto;
+  }
+  .layout {
+    grid-template-columns: 18rem minmax(0, 1fr);
+  }
+}
+aside,
+form,
+label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+label {
+  gap: var(--spacing-zui-ui-item);
+}
+form {
+  margin-block-start: var(--spacing-zui-ui-inset);
+}
+form > button {
+  justify-self: start;
+}
+input,
+select {
+  min-width: 0;
+  min-height: max(var(--size-zui-ui-control), var(--size-zui-ui-touch));
+  background: var(--color-zui-bg);
+  color: inherit;
+  padding-inline: var(--spacing-zui-ui-group);
+  border: 1px solid var(--color-zui-field-border);
+  font: inherit;
+}

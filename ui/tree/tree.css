@@ -1,11 +1,11 @@
 .zui-tree {
-  --tree-mark: max(1.5rem, var(--size-zui-ui-touch));
-  --tree-row: max(var(--size-zui-ui-row), var(--tree-mark));
-  --tree-mid: calc(var(--tree-row) / 2);
-  --tree-step: 1.15rem;
-  --tree-icon: 1.285714em;
-  --tree-line: 1px dashed var(--color-zui-field-border);
-  --tree-pad: var(--spacing-zui-ui-inset);
+  --_tree-mark: max(1.5rem, var(--size-zui-ui-touch));
+  --_tree-row: max(var(--size-zui-ui-row), var(--_tree-mark));
+  --_tree-mid: calc(var(--_tree-row) / 2);
+  --_tree-step: 1.15rem;
+  --_tree-icon: 1.285714em;
+  --_tree-line: var(--size-zui-hairline) dashed var(--color-zui-field-border);
+  --_tree-pad: var(--spacing-zui-ui-inset);
   min-inline-size: 0;
   font: 400 var(--text-zui-ui-label)/1.5 var(--font-zui-sans);
   color: var(--color-zui-fg);
@@ -27,31 +27,31 @@
   list-style: none;
 }
 .zui-tree li > ul {
-  padding-inline-start: var(--tree-step);
+  padding-inline-start: var(--_tree-step);
 }
 .zui-tree ul ul > li::before,
 .zui-tree ul ul > li::after {
   content: "";
   position: absolute;
   inset-inline-start: calc(
-    var(--tree-pad) + var(--tree-icon) / 2 - var(--tree-step)
+    var(--_tree-pad) + var(--_tree-icon) / 2 - var(--_tree-step)
   );
   z-index: 1;
   pointer-events: none;
 }
 .zui-tree ul ul > li::before {
   inset-block-start: 0;
-  block-size: var(--tree-mid);
-  border-inline-start: var(--tree-line);
+  block-size: var(--_tree-mid);
+  border-inline-start: var(--_tree-line);
 }
 /* Only siblings that survived filtering continue a vertical stroke. */
 .zui-tree ul ul > li:has(~ li:not([hidden]))::before {
   block-size: 100%;
 }
 .zui-tree ul ul > li::after {
-  inset-block-start: var(--tree-mid);
-  inline-size: calc(var(--tree-step) - var(--tree-icon) / 2 - 0.15rem);
-  border-block-start: var(--tree-line);
+  inset-block-start: var(--_tree-mid);
+  inline-size: calc(var(--_tree-step) - var(--_tree-icon) / 2 - 0.15rem);
+  border-block-start: var(--_tree-line);
 }
 .zui-tree-row {
   display: flex;
@@ -62,7 +62,7 @@
   pointer-events: none;
   position: absolute;
   inset: 0;
-  inset-inline-start: calc(-1 * var(--tree-depth) * var(--tree-step));
+  inset-inline-start: calc(-1 * var(--tree-depth) * var(--_tree-step));
   background: var(--color-zui-selection);
   border-inline-start: 0.125rem solid var(--color-zui-primary);
 }
@@ -73,12 +73,12 @@
   gap: var(--spacing-zui-ui-item);
   flex: 1;
   min-inline-size: 0;
-  min-block-size: var(--tree-row);
+  min-block-size: var(--_tree-row);
   margin: 0;
   padding: 0;
-  padding-inline: var(--tree-pad) var(--spacing-zui-ui-item);
+  padding-inline: var(--_tree-pad) var(--spacing-zui-ui-item);
   border: 0;
-  border-radius: 0;
+  border-radius: var(--radius-zui-surface);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -95,7 +95,7 @@
   min-inline-size: 0;
   flex: 1;
   overflow-wrap: anywhere;
-  padding-block: calc(var(--tree-mid) - 0.75em);
+  padding-block: calc(var(--_tree-mid) - 0.75em);
 }
 .zui-tree-icon,
 .zui-tree-mark {
@@ -105,33 +105,33 @@
   color: var(--color-zui-muted);
 }
 .zui-tree-icon {
-  inline-size: var(--tree-icon);
-  margin-block-start: calc(var(--tree-mid) - var(--tree-icon) / 2);
+  inline-size: var(--_tree-icon);
+  margin-block-start: calc(var(--_tree-mid) - var(--_tree-icon) / 2);
 }
 .zui-tree-icon svg,
 .zui-tree-mark svg {
   display: block;
-  inline-size: var(--tree-icon);
-  block-size: var(--tree-icon);
+  inline-size: var(--_tree-icon);
+  block-size: var(--_tree-icon);
 }
 .zui-tree .zui-tree-row > .zui-tree-toggle,
 .zui-tree-folder > .zui-tree-mark {
-  margin-block-start: calc(var(--tree-mid) - var(--tree-mark) / 2);
+  margin-block-start: calc(var(--_tree-mid) - var(--_tree-mark) / 2);
 }
 .zui-tree .zui-tree-row > .zui-tree-toggle {
   flex: none;
-  min-block-size: var(--tree-mark);
+  min-block-size: var(--_tree-mark);
   align-self: flex-start;
   padding: 0;
 }
 .zui-tree-mark {
-  inline-size: var(--tree-mark);
-  block-size: var(--tree-mark);
-  border: 1px solid var(--color-zui-field-border);
+  inline-size: var(--_tree-mark);
+  block-size: var(--_tree-mark);
+  border: var(--size-zui-hairline) solid var(--color-zui-field-border);
   border-inline-end: 0;
 }
 .zui-tree-mark svg {
-  --tree-icon: 1.142857em;
+  --_tree-icon: 1.142857em;
 }
 .zui-tree [aria-current] .zui-tree-icon {
   color: var(--color-zui-link);
@@ -167,7 +167,7 @@
 }
 @media (forced-colors: active) {
   .zui-tree {
-    --tree-line: 1px dashed CanvasText;
+    --_tree-line: var(--size-zui-hairline) dashed CanvasText;
   }
   .zui-tree-row:has(> [aria-current])::before {
     border-color: Highlight;
@@ -181,8 +181,8 @@
    inside the label hit target and give text priority over decorative icons. */
 @container zui-tree (inline-size < 12rem) {
   .zui-tree > ul {
-    --tree-step: min(0.625rem, 7cqi);
-    --tree-pad: min(0.5rem, 7cqi);
+    --_tree-step: min(0.625rem, 7cqi);
+    --_tree-pad: min(0.5rem, 7cqi);
   }
   .zui-tree li > ul {
     padding-inline-start: 0;
@@ -191,17 +191,17 @@
     display: none;
   }
   .zui-tree li {
-    --tree-start: min(
+    --_tree-start: min(
       35cqi,
-      calc(var(--tree-pad) + var(--tree-depth) * var(--tree-step))
+      calc(var(--_tree-pad) + var(--tree-depth) * var(--_tree-step))
     );
   }
   .zui-tree ul ul > li::before,
   .zui-tree ul ul > li::after {
-    inset-inline-start: calc(var(--tree-start) - var(--tree-step));
+    inset-inline-start: calc(var(--_tree-start) - var(--_tree-step));
   }
   .zui-tree ul ul > li::after {
-    inline-size: calc(var(--tree-step) * 0.7);
+    inline-size: calc(var(--_tree-step) * 0.7);
   }
   .zui-tree-row:has(> [aria-current])::before {
     inset-inline-start: 0;
@@ -210,7 +210,7 @@
     padding-inline-start: 0;
   }
   .zui-tree-text {
-    margin-inline-start: var(--tree-start);
+    margin-inline-start: var(--_tree-start);
   }
 }
 /* Below this width two side-by-side actions leave too little room to
@@ -254,10 +254,10 @@
   inline-size: 100%;
   min-block-size: max(var(--size-zui-ui-control), var(--size-zui-ui-touch));
   padding-inline: var(--spacing-zui-ui-item);
-  border: 1px solid var(--color-zui-field-border);
+  border: var(--size-zui-hairline) solid var(--color-zui-field-border);
   color: inherit;
   background: var(--color-zui-bg);
-  border-radius: 0;
+  border-radius: var(--radius-zui-surface);
   font: inherit;
 }
 .zui-tree-example input:focus-visible {

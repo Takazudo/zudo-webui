@@ -1,0 +1,37 @@
+{
+  "name": "@takazudo/zudo-webui",
+  "version": "0.1.0",
+  "description": "Zudo UI components for zudo-react and standalone CSS",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Takazudo/zudo-webui.git",
+    "directory": "packages/webui"
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "types": "./dist/ui/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/ui/index.d.ts",
+      "import": "./dist/ui/index.js"
+    },
+    "./icons": {
+      "types": "./dist/ui/icons/index.d.ts",
+      "import": "./dist/ui/icons/index.js"
+    },
+    "./style.css": "./dist/style.css",
+    "./tokens.css": "./dist/tokens.css"
+  },
+  "peerDependencies": {
+    "@takazudo/zfb": "10.2.0",
+    "@takazudo/zfb-runtime": "10.2.0"
+  },
+  "dependencies": {
+    "@takazudo/zudo-icons": "0.3.0"
+  }
+}
