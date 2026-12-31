@@ -1,8 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { repo } from "../../tools/release/contract.mjs";
-import { mainProtection as verifyMain } from "../../tools/release/guards.mjs";
-import { readMainRules } from "../../tools/release/pipeline.mjs";
+import {
+  mainProtection as verifyMain,
+  readMainRules,
+} from "../../tools/release/guards.mjs";
 
 const sha = "a".repeat(40);
 const pin = { id: 1, checks: ["verify"] };
