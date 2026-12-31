@@ -140,7 +140,7 @@ test("normal owner merge, never squash, rebase, promotion or different head", ()
 });
 const now = Date.now();
 const iso = (offset = 0) => new Date(now + offset).toISOString();
-test("protection pin, required checks, tag scope and main must not drift", () => {
+function tagFixture() {
   const pin = { id: 1, updated_at: iso(), checks: ["verify"] };
   const rule = {
     id: 1,
@@ -167,6 +167,62 @@ test("protection pin, required checks, tag scope and main must not drift", () =>
     protected: true,
     protection: { required_status_checks: { contexts: ["verify"] } },
   };
+  return { branch, rule, pin };
+}
+test("tag revisions require an unambiguous millisecond and a canonical UTC pin", () => {
+  const { branch, rule, pin } = tagFixture();
+  const utc = "2026-12-31T10:46:38.338Z";
+  const reviewed = { ...pin, updated_at: utc };
+  for (const updated_at of [
+    utc,
+    "2026-12-31T19:46:38.338+09:00",
+    "2026-12-31T10:46:38.338+00:00",
+    "2026-12-31T07:16:38.338-03:30",
+    "2027-01-01T00:46:38.338+14:00",
+  ])
+    protection(branch, sha, { ...rule, updated_at }, reviewed);
+  for (const updated_at of [
+    "2026-12-31T19:46:38.337+09:00",
+    "2026-12-31T19:46:38.339+09:00",
+    "2026-12-31T19:46:38.338+08:00",
+    "2026-12-31T10:46:38.338-00:00",
+    "2026-12-31T10:46:38.338",
+    "2026-12-31T10:46:38.3380Z",
+    "2026-12-31T19:46:38.338+0900",
+    "2026-12-31T19:46:38.338+08:60",
+    "2026-12-31T10:46:38.338+24:00",
+    "2026-12-31 10:46:38.338Z",
+    "2026-12-31t10:46:38.338z",
+    utc + " ",
+    [utc],
+    Date.parse(utc),
+    null,
+    undefined,
+  ])
+    assert.throws(() =>
+      protection(branch, sha, { ...rule, updated_at }, reviewed),
+    );
+  for (const [expected, supplied] of [
+    ["-000001-12-31T23:00:00.000Z", "0000-01-01T00:00:00.000+01:00"],
+    ["2024-03-01T00:00:00.000Z", "2024-02-30T09:00:00.000+09:00"],
+    ["2025-03-01T00:00:00.000Z", "2025-02-29T00:00:00.000Z"],
+    ["2025-03-01T00:00:00.000Z", "2025-02-28T24:00:00.000Z"],
+    ["2025-03-01T00:00:00.000Z", "2025-03-01T00:00:00Z"],
+    ["2025-03-01T00:00:00.100Z", "2025-03-01T00:00:00.1Z"],
+    ["2026-12-31T19:46:38.338+09:00", utc],
+    ["2025-03-01T00:00:00Z", "2025-03-01T00:00:00Z"],
+  ])
+    assert.throws(() =>
+      protection(
+        branch,
+        sha,
+        { ...rule, updated_at: supplied },
+        { ...pin, updated_at: expected },
+      ),
+    );
+});
+test("protection pin, required checks, tag scope and main must not drift", () => {
+  const { branch, rule, pin } = tagFixture();
   protection(branch, sha, rule, pin);
   for (const updated_at of [iso(120000), "2025-02-30T00:00:00Z", "invalid"])
     assert.throws(() =>
