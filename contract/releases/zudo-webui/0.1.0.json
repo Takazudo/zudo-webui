@@ -1,0 +1,32 @@
+{
+  "slug": "zudo-webui",
+  "version": "0.1.0",
+  "previous": null,
+  "source": "b9e3c0508dda95d3e4b9decc83f2365700550d02",
+  "notes": "4bf655a742bd62db4065b762d4608c765f4c48293e51f4c3ebec73bb0d9e0448",
+  "name": "@takazudo/zudo-webui",
+  "directory": "packages/webui",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Takazudo/zudo-webui.git",
+    "directory": "packages/webui"
+  },
+  "dependencies": {
+    "dependencies": {
+      "@takazudo/zudo-icons": "0.3.0"
+    },
+    "optionalDependencies": {},
+    "peerDependencies": {
+      "@takazudo/zfb": "10.2.0",
+      "@takazudo/zfb-runtime": "10.2.0"
+    },
+    "devDependencies": {}
+  },
+  "webui": null,
+  "candidate": "d2fc98b103ecec624b3c506c8360497597e558fe82450ef8a06eb5b602c24004",
+  "sha256": "4bc4e0cdd7fc6af7020aaceb8e33469086ffe3af1114bc71eafa680a9cf65bb5",
+  "integrity": "sha512-FClbNk0ZX1kHDag/Y3HYfsDUNbJo0bu9WL5Mq6OPIih7m6rRAxkqvm0Svv+fypX4BA3BKKB/ZQDMQJ+BGHpNog==",
+  "size": 16375,
+  "files": 22,
+  "unpacked": 84070
+}
