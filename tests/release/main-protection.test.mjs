@@ -265,12 +265,14 @@ test("effective main rules use a bounded complete GET with no permission or cloc
         async () => new Response(data, { status, headers: { date } }),
       ),
     );
-  for (const headers of [
+  /** @type {HeadersInit[]} */
+  const invalidHeaders = [
     {},
     { date, link: "next" },
     { date: new Date(Date.now() - 120000).toUTCString() },
     { date: new Date(Date.now() + 120000).toUTCString() },
-  ])
+  ];
+  for (const headers of invalidHeaders)
     await assert.rejects(
       readMainRules("fixture", async () => new Response(data, { headers })),
     );

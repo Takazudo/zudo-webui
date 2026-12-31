@@ -205,6 +205,7 @@ export function mainProtection(branch, sha, rules, pin, revision) {
     assert(!seen.has(key), "duplicate rule");
     seen.add(key);
     if (id === mainRuleset) {
+      /** @type {ApiRecord[]} */
       const matching = revision.rules.filter((entry) => entry.type === type);
       assert.equal(matching.length, 1, "missing branch rule");
       assert.deepEqual(params, matching[0].parameters, "branch parameters");
