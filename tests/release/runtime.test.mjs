@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import {
@@ -11,7 +11,12 @@ import {
   repo,
   repositoryId,
 } from "../../tools/release/contract.mjs";
-import { checkNpmVersion, temporary } from "../../tools/release/runtime.mjs";
+import {
+  checkNpmVersion,
+  npmCliPath,
+  npmEntry,
+  temporary,
+} from "../../tools/release/runtime.mjs";
 
 test("package name and declared version precede the independent CLI probe", () => {
   const unexpected = () => assert.fail("unapproved CLI executed");
@@ -51,7 +56,10 @@ test("runtime preflight uses only the npm bundled with the running Node", () => 
     node: "v26.15.0",
     execPath: process.execPath,
     npm: "11.21.3",
-    cli: realpathSync(sibling),
+    cli: join(
+      dirname(process.execPath),
+      "../lib/node_modules/npm/bin/npm-cli.js",
+    ),
   });
 });
 
@@ -143,3 +151,59 @@ test("bootstrap rejects a different job before touching the runtime", () => {
   assert.equal(result.status, 1);
   assert.match(result.stderr, /prepare job only/);
 });
+
+test("an unrelated npm executable or redirected npm link is never probed", () => {
+  for (const target of [
+    "wrapper",
+    "../other/bin/npm-cli.js",
+    "../lib/node_modules/npm/bin/npm-cli.js",
+  ]) {
+    temporary((home) => {
+      const bin = join(home, "bin");
+      mkdirSync(bin);
+      const node = join(bin, "node");
+      writeFileSync(node, "fixture");
+      const npm = join(bin, "npm");
+      if (target === "wrapper") {
+        writeFileSync(npm, "#!/bin/sh\necho 11.21.3\n");
+        assert.throws(() => npmEntry(node), /unrecognized mise npm shim/);
+      } else {
+        const entry = join(bin, target);
+        mkdirSync(dirname(entry), { recursive: true });
+        writeFileSync(entry, 'console.log("11.21.3")');
+        symlinkSync(target, npm);
+        assert.throws(
+          () => npmEntry(node),
+          target.includes("other") ? /unexpected npm link/ : /npm CLI entry/,
+        );
+      }
+    });
+  }
+});
+
+test("the standard Node link resolves only to the bundled JavaScript entry", () =>
+  temporary((home) => {
+    const bin = join(home, "bin");
+    const node = join(bin, "node");
+    const cli = join(home, "lib/node_modules/npm/bin/npm-cli.js");
+    mkdirSync(bin);
+    mkdirSync(dirname(cli), { recursive: true });
+    writeFileSync(node, "fixture");
+    writeFileSync(cli, "layout fixture");
+    symlinkSync("../lib/node_modules/npm/bin/npm-cli.js", join(bin, "npm"));
+    assert.equal(npmCliPath(node), cli);
+  }));
+
+test("a standard npm link cannot redirect the package root", () =>
+  temporary((home) => {
+    const bin = join(home, "bin");
+    const modules = join(home, "lib/node_modules");
+    mkdirSync(bin);
+    mkdirSync(modules, { recursive: true });
+    mkdirSync(join(home, "other/bin"), { recursive: true });
+    writeFileSync(join(bin, "node"), "fixture");
+    writeFileSync(join(home, "other/bin/npm-cli.js"), "fixture");
+    symlinkSync(join(home, "other"), join(modules, "npm"));
+    symlinkSync("../lib/node_modules/npm/bin/npm-cli.js", join(bin, "npm"));
+    assert.throws(() => npmEntry(join(bin, "node")), /npm CLI target/);
+  }));
