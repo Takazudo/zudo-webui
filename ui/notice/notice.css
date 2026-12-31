@@ -9,9 +9,13 @@
   align-items: flex-start;
   gap: var(--spacing-zui-ui-group);
   padding: var(--spacing-zui-ui-inset);
-  border-radius: 0;
-  background: var(--color-zui-panel);
-  color: var(--color-zui-fg);
+  border-radius: var(--radius-zui-surface);
+  background: var(--color-zui-default-bg);
+  color: var(--color-zui-default);
+}
+.zui-notice[data-tone="busy"] {
+  background: var(--color-zui-busy-bg);
+  color: var(--color-zui-busy);
 }
 .zui-notice .zui-icon {
   margin-top: 0.15em;
@@ -29,6 +33,12 @@
   color: var(--color-zui-warning);
 }
 .zui-notice[data-tone="error"] {
+  background: var(--color-zui-danger-bg);
+  color: var(--color-zui-danger);
+}
+/* Field validation and a failed request can be visible at the same time. */
+.zui-notice[data-tone="error"][data-zui-notice-kind="input-error"],
+.zui-save input[aria-invalid="true"] + .zui-notice[data-tone="error"] {
   background: var(--color-zui-error-bg);
   color: var(--color-zui-error);
 }
@@ -56,8 +66,8 @@
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
-  border: 1px solid var(--color-zui-field-border);
-  border-radius: 0;
+  border: var(--size-zui-hairline) solid var(--color-zui-field-border);
+  border-radius: var(--radius-zui-surface);
   background: var(--color-zui-bg);
   color: inherit;
   font: inherit;

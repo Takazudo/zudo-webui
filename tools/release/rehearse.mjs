@@ -3,13 +3,10 @@ import { execFileSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
   realpathSync,
-  rmSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import {
   candidate,
@@ -26,34 +23,9 @@ import {
   target,
 } from "./contract.mjs";
 
-/**
- * @template T
- * @param {(directory: string) => T} fn
- */
-export function temporary(fn) {
-  const dir = mkdtempSync(join(tmpdir(), "webui-release-"));
-  try {
-    return fn(dir);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-}
-/**
- * @param {string} home
- * @returns {NodeJS.ProcessEnv}
- */
-export function cleanEnv(home) {
-  return {
-    PATH: process.env.PATH,
-    HOME: home,
-    CI: "true",
-    TZ: "UTC",
-    NPM_CONFIG_USERCONFIG: join(home, "empty-user"),
-    NPM_CONFIG_GLOBALCONFIG: join(home, "empty-global"),
-    NPM_CONFIG_FETCH_RETRIES: "0",
-    NPM_CONFIG_IGNORE_SCRIPTS: "true",
-  };
-}
+import { cleanEnv, pinnedNpm, temporary } from "./runtime.mjs";
+export { cleanEnv, temporary };
+
 /** @param {Buffer} bytes */
 export function archiveDigest(bytes) {
   return {
@@ -82,8 +54,9 @@ function pack(cwd, env, home) {
   /** @type {Array<{files:{path:string}[],entryCount:number,filename:string,unpackedSize:number}>} */
   const [meta] = JSON.parse(
     execFileSync(
-      "npm",
+      process.execPath,
       [
+        pinnedNpm().path,
         "pack",
         "--json",
         "--ignore-scripts",
@@ -230,7 +203,7 @@ function recreate(source, slug, v, webui) {
         ["install", "--frozen-lockfile", "--ignore-scripts"],
         options,
       );
-      execFileSync("node", ["scripts/build-packages.mjs"], options);
+      execFileSync(process.execPath, ["scripts/build-packages.mjs"], options);
     }
     return assemble(root, slug, v, home, webui);
   });
@@ -259,6 +232,8 @@ export function rehearse(slug, v, prepare = false) {
     assert(ui, "release webui first");
     webui = { version: ui.version, integrity: ui.integrity };
   }
+  // Stop before the build or any dependency installation on a mismatched host.
+  const { evidence: runtime } = pinnedNpm();
   const one = recreate(source, slug, v, webui);
   const two = recreate(source, slug, v, webui);
   assert(one.raw.equals(two.raw), "non-reproducible package");
@@ -280,6 +255,7 @@ export function rehearse(slug, v, prepare = false) {
   console.log(
     encode({
       head: git("rev-parse", "HEAD"),
+      runtime,
       manifest: hash(encode(row)),
       ...row,
     }),

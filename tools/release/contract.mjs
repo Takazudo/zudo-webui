@@ -187,3 +187,20 @@ export function candidate(base) {
   checkChain([...prior, row], slug);
   return row;
 }
+
+/** @param {string} key */
+export function requiredEnv(key) {
+  const value = process.env[key];
+  assert(value && value.trim() === value, "missing or malformed " + key);
+  return value;
+}
+
+/** @param {unknown} value @returns {value is Record<string, unknown>} */
+function isObject(value) {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+/** @param {unknown} value */
+export function object(value) {
+  assert(isObject(value), "expected JSON object");
+  return value;
+}
