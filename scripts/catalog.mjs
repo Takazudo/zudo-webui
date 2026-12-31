@@ -32,7 +32,21 @@ for (const file of [
   let html = readFileSync(file, "utf8");
   const path = file.slice(4).replace(/index\.html$/, "");
   if (moves.has(path)) throw Error("Bookmark shadows a page: " + path);
-  const $ = load(html);
+  const $ = load(html, { sourceCodeLocationInfo: true });
+  // zudo-doc 19 enables ClientRouter without exposing its fallback option.
+  // SiteMotion requires swap. Keep the existing router and all island bytes.
+  if ($('[data-zfb-transition-persist="site-motion"]').length) {
+    const fallback = $('head meta[name="zfb-view-transitions-fallback"]');
+    const value = fallback.attr("content");
+    if (fallback.length !== 1 || (value !== "animate" && value !== "swap"))
+      throw Error("Unexpected ClientRouter fallback in " + file);
+    if (value === "animate") {
+      const { startOffset, endOffset } =
+        fallback[0].sourceCodeLocation.attrs.content;
+      html =
+        html.slice(0, startOffset) + 'content="swap"' + html.slice(endOffset);
+    }
+  }
   const title =
     localized[path] ??
     $("title")

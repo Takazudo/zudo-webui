@@ -1,9 +1,25 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { bindPortalScope } from "../../src/config/portal";
 
 const preview = "/components/preview/?slug=density&variant=Nested";
 const dark = "rgb(38, 37, 36)",
   light = "rgb(246, 245, 242)";
+
+async function openAppearance(page: Page, activation: "keyboard" | "click") {
+  const trigger = page.getByRole("button", {
+    name: "外観: システム",
+    exact: true,
+  });
+  await expect(trigger).toBeInViewport();
+  await expect(trigger).toBeEnabled();
+  if (activation === "keyboard") await trigger.press("Enter");
+  else await trigger.click();
+  const dialog = page.getByRole("dialog", { name: "外観", exact: true });
+  const group = dialog.getByRole("radiogroup", { name: "カラーモード" });
+  await expect(group.getByRole("radio", { name: "システム" })).toBeChecked();
+  return { trigger, dialog, group };
+}
+
 for (const root of [16, 20, 24])
   test("nested UI and prose at " + root + "px", async ({ page }) => {
     await page.goto(preview);
@@ -59,8 +75,10 @@ test("system changes, explicit priority and reload before first visible frame", 
   await expect(page.locator("body")).toHaveCSS("background-color", light);
   await page.emulateMedia({ colorScheme: "dark" });
   await expect(page.locator("body")).toHaveCSS("background-color", dark);
-  await page.getByRole("button", { name: /表示設定/ }).press("Enter");
-  await page.getByRole("radio", { name: "ライト" }).click();
+  const { group } = await openAppearance(page, "keyboard");
+  const choice = group.getByRole("radio", { name: "ライト", exact: true });
+  await choice.click();
+  await expect(choice).toBeChecked();
   await expect(page.locator("body")).toHaveCSS("background-color", light);
   await page.emulateMedia({ colorScheme: "light" });
   await page.emulateMedia({ colorScheme: "dark" });
@@ -80,8 +98,10 @@ test("storage unavailable", async ({ page }) => {
     }),
   );
   await page.goto("/");
-  await page.getByRole("button", { name: /表示設定/ }).click();
-  await page.getByRole("radio", { name: "ダーク" }).click();
+  const { group } = await openAppearance(page, "click");
+  const choice = group.getByRole("radio", { name: "ダーク", exact: true });
+  await choice.click();
+  await expect(choice).toBeChecked();
   await expect(page.locator("body")).toHaveCSS("background-color", dark);
 });
 test("same-origin hydrated SG frame follows host", async ({ page }) => {
@@ -279,10 +299,14 @@ test("B chrome keeps square surfaces and local typography", async ({
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  await page.getByRole("button", { name: /表示設定/ }).click();
-  await expect(page.getByRole("dialog")).toHaveCSS("border-radius", "0px");
-  await expect(page.getByRole("radiogroup")).toHaveCSS("border-radius", "0px");
+  await page.getByRole("button", { name: "サイドバーを開く" }).click();
+  await expect(page.locator("header aside")).toBeInViewport();
+  const { trigger, dialog, group } = await openAppearance(page, "click");
+  await expect(dialog).toHaveCSS("border-radius", "0px");
+  await expect(group).toHaveCSS("border-radius", "0px");
   await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
   await page.goto("/docs/getting-started/");
   const heading = page.locator("article.zd-content h1").first();
   await expect(heading).toHaveCSS("font-weight", "400");

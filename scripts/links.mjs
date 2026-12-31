@@ -15,6 +15,14 @@ const bad = [];
 for (const [file, $] of documents) {
   const base = new URL(file.slice(4), origin);
   assert($("title").length && $("body").children().length, file + " is empty");
+  if ($(".zui-route-status").length) {
+    const enabled = $('meta[name="zfb-view-transitions-enabled"]');
+    const fallback = $('meta[name="zfb-view-transitions-fallback"]');
+    assert.equal(enabled.length, 1, file);
+    assert.equal(enabled.attr("content"), "true", file);
+    assert.equal(fallback.length, 1, file);
+    assert.equal(fallback.attr("content"), "swap", file);
+  }
   $("a[href],link[href],script[src],img[src],iframe[src]").each((_, el) => {
     const raw = $(el).attr("href") ?? $(el).attr("src");
     const url = new URL(raw, base);
