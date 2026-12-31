@@ -182,7 +182,9 @@ for (const native of [true, false])
           }),
         );
       await start(page);
-      const link = page.locator('main a[href="/components/motion"]');
+      // The locator is resolved again for Enter after the fragment is added.
+      const link = page.locator("main").getByRole("link", { name: /^Motion/ });
+      await expect(link).toHaveAttribute("href", "/components/motion");
       const fragment = "ページ遷移を確認する";
       await link.evaluate(
         (a, fragment) =>
