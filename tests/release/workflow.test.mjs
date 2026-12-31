@@ -60,3 +60,26 @@ test("only main push, isolated write jobs and pinned official actions", () => {
   assert(checks.includes("node tools/release/ci.mjs"));
   assert(!checks.includes("needs: submit"));
 });
+
+test("prepare checks bundled npm before installing the pinned pack tool", () => {
+  const workflow = read(".github/workflows/publish-webui.yml");
+  const prepare = workflow.split("\n  prepare:\n")[1].split("\n  claim:\n")[0];
+  const runs = [...prepare.matchAll(/^        run: (.+)$/gm)].map((m) => m[1]);
+  assert.deepEqual(runs, [
+    "node tools/release/bootstrap.mjs",
+    "node tools/release/pipeline.mjs prepare",
+  ]);
+  const setup = prepare.indexOf("node-version: 26.15.0");
+  assert(setup >= 0 && setup < prepare.indexOf(runs[0]));
+  assert.doesNotMatch(prepare, /\bnpm\s+install\b/);
+
+  const script = read("tools/release/bootstrap.mjs");
+  const guard = script.indexOf("const { path: cli, evidence } = pinnedNpm();");
+  const install = script.indexOf("execFileSync(");
+  const expose = script.indexOf("appendFileSync(");
+  assert(guard >= 0 && guard < install && install < expose);
+  assert.match(
+    script,
+    /execFileSync\(\s*process\.execPath,\s*\[\s*cli,\s*"install",\s*"--prefix",\s*prefix,\s*"--ignore-scripts",\s*"--no-audit",\s*"--no-fund",\s*"pnpm@12\.29\.0",?\s*\]/,
+  );
+});

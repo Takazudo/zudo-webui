@@ -1,0 +1,22 @@
+import {
+  Button, Dialog, Notice, Tree, bindPortalScope, compatibleShell, installMotion,
+  openDialog, treeAncestors, type TreeNode, type MotionOptions,
+} from "@takazudo/zudo-webui";
+import { Icon, symbols, type IconName } from "@takazudo/zudo-webui/icons";
+import { signal } from "@takazudo/zfb/zudo-react";
+
+const icon: IconName = "save";
+const nodes: TreeNode[] = [{ id: "1", label: "保存", icon: symbols[icon] }];
+const options: MotionOptions = { indicator: document.body };
+installMotion(options)();
+compatibleShell(document, document);
+bindPortalScope(document.body, document.body)();
+openDialog("confirm");
+export const controls = <>
+  <Icon name={icon} />
+  <Tree id="menu" label="目次" nodes={nodes} currentId={signal("1")}
+    expandedIds={signal(treeAncestors(nodes,"1"))}
+    onExpandedChange={() => {}} onActivate={() => {}} />
+  <Button icon={icon}>保存</Button>
+  <Dialog id="confirm" title="保存"><Notice tone="success">完了</Notice></Dialog>
+</>;

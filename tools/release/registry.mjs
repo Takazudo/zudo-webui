@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { createRequire } from "node:module";
-import { join, dirname } from "node:path";
-import { realpathSync, writeFileSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { writeFileSync, readFileSync } from "node:fs";
 import {
   flow,
   main,
@@ -13,7 +12,9 @@ import {
   hash,
   target,
 } from "./contract.mjs";
-import { checkArchive, temporary, cleanEnv } from "./rehearse.mjs";
+import { checkArchive } from "./rehearse.mjs";
+import { cleanEnv, pinnedNpm, temporary } from "./runtime.mjs";
+export { pinnedNpm };
 
 // REST fields are validated at runtime before being used as evidence.
 /** @typedef {Record<string, any>} ApiRecord */
@@ -21,7 +22,6 @@ import { checkArchive, temporary, cleanEnv } from "./rehearse.mjs";
 const registry = "https://registry.npmjs.org/";
 const stage = "0.0.0-stage";
 const slsa = "https://slsa.dev/provenance/v1";
-const npmVersion = "11.21.3"; // bundled with official Node 26.15.0
 /** @param {string} name */
 const encoded = (name) => name.replace("/", "%2f");
 
@@ -175,13 +175,6 @@ export function provenance(row, sha, run, raw) {
       tlogThreshold: 1,
     },
   };
-}
-export function pinnedNpm() {
-  assert.equal(process.version, "v26.15.0");
-  const path = realpathSync(join(dirname(process.execPath), "npm"));
-  const npm = createRequire(path);
-  assert.equal(npm("../package.json").version, npmVersion);
-  return { path, npm };
 }
 /**
  * @param {ApiRecord & {sha256:string,integrity:string,size:number}} row

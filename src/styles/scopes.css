@@ -12,18 +12,18 @@
 }
 
 [data-density="compact"] {
-  --size-zui-ui-control: 1.75rem;
-  --size-zui-ui-row: 2rem;
-  --spacing-zui-ui-item: 0.25rem;
-  --spacing-zui-ui-group: 0.5rem;
-  --spacing-zui-ui-inset: 0.75rem;
+  --size-zui-ui-control: var(--size-zui-ui-compact-control);
+  --size-zui-ui-row: var(--size-zui-ui-compact-row);
+  --spacing-zui-ui-item: var(--spacing-zui-ui-compact-item);
+  --spacing-zui-ui-group: var(--spacing-zui-ui-compact-group);
+  --spacing-zui-ui-inset: var(--spacing-zui-ui-compact-inset);
 }
 [data-density="standard"] {
-  --size-zui-ui-control: 2.25rem;
-  --size-zui-ui-row: 2.5rem;
-  --spacing-zui-ui-item: 0.375rem;
-  --spacing-zui-ui-group: 0.75rem;
-  --spacing-zui-ui-inset: 1rem;
+  --size-zui-ui-control: var(--size-zui-ui-standard-control);
+  --size-zui-ui-row: var(--size-zui-ui-standard-row);
+  --spacing-zui-ui-item: var(--spacing-zui-ui-standard-item);
+  --spacing-zui-ui-group: var(--spacing-zui-ui-standard-group);
+  --spacing-zui-ui-inset: var(--spacing-zui-ui-standard-inset);
 }
 /* Wind normally resolves these aliases at :root. Rebind wherever their
    source roles change so utilities inherit the nearest UI region. */
@@ -54,7 +54,10 @@
   background: var(--color-zui-document);
 }
 .zui-prose > :is(h1, h2, h3) {
-  font: 400 1.38em/1.5 var(--font-zui-display);
+  font: 400 var(--text-zui-prose-heading)/1.5 var(--font-zui-display);
+}
+.zui-prose > p {
+  max-inline-size: var(--size-zui-prose-measure);
 }
 .zui-prose > * + * {
   margin-block-start: var(--spacing-zui-prose-paragraph);
@@ -77,9 +80,17 @@
   box-sizing: border-box;
 }
 .zui-sample > article {
-  padding: var(--spacing-zui-ui-inset);
+  padding: var(--size-zui-prose-inset);
   width: 100%;
   min-width: 0;
+}
+.zui-sample-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-zui-ui-item);
+  min-inline-size: 0;
+  max-inline-size: 100%;
 }
 .zui-action {
   --zui-action-height: max(

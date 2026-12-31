@@ -81,7 +81,12 @@ export function installMotion({
         },
         { once: true },
       );
-      prepare?.(event);
+      try {
+        prepare?.(event);
+      } catch (error) {
+        if (pending === event) finish();
+        throw error;
+      }
       const load = event.loader;
       event.loader = async () => {
         try {

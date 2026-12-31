@@ -1,0 +1,20 @@
+{
+  "name": "webui-app",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.29.0",
+  "scripts": {
+    "dev": "zfb dev",
+    "check": "tsc --noEmit",
+    "build": "zfb build"
+  },
+  "dependencies": {
+    "@takazudo/zudo-webui": "0.1.0",
+    "@takazudo/zfb": "10.2.0",
+    "@takazudo/zfb-runtime": "10.2.0"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "@types/node": "22.20.8"
+  }
+}

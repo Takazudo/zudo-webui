@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "jsx": "react-jsx",
+    "jsxImportSource": "@takazudo/zfb/zudo-react",
+    "verbatimModuleSyntax": true,
+    "noEmit": true
+  },
+  "include": ["pages", "src", "zfb.config.ts"]
+}

@@ -1,0 +1,28 @@
+{
+  "name": "@takazudo/create-zudo-webui",
+  "version": "0.1.0",
+  "description": "Create a standalone zudo-webui application",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Takazudo/zudo-webui.git",
+    "directory": "packages/create-zudo-webui"
+  },
+  "bin": {
+    "create-zudo-webui": "./cli.mjs"
+  },
+  "files": [
+    "cli.mjs",
+    "template/app.json",
+    "template/mise.toml",
+    "template/pnpm-workspace.yaml",
+    "template/tsconfig.json",
+    "template/zfb.config.ts",
+    "template/pages/index.tsx",
+    "template/src/App.tsx",
+    "template/src/styles/global.css"
+  ],
+  "engines": {
+    "node": ">=26.15.0 <27"
+  }
+}

@@ -14,6 +14,8 @@
     "generate": "pnpm gen-registry && pnpm gen-token-manifest",
     "check:links": "node scripts/links.mjs",
     "test:e2e": "pnpm generate && playwright test",
+    "build:packages": "pnpm generate && pnpm build:css && node scripts/build-packages.mjs",
+    "test:packages": "node scripts/test-packages.mjs --reference",
     "build:css": "zfb css --input src/styles/public.css --output dist/zudo-ui.css --config src/config/public-css.ts --project-root . --no-auto-source --no-default-highlight-styles"
   },
   "dependencies": {
