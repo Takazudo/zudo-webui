@@ -23,9 +23,9 @@
     "devDependencies": {}
   },
   "webui": null,
-  "candidate": "d2fc98b103ecec624b3c506c8360497597e558fe82450ef8a06eb5b602c24004",
-  "sha256": "4bc4e0cdd7fc6af7020aaceb8e33469086ffe3af1114bc71eafa680a9cf65bb5",
-  "integrity": "sha512-FClbNk0ZX1kHDag/Y3HYfsDUNbJo0bu9WL5Mq6OPIih7m6rRAxkqvm0Svv+fypX4BA3BKKB/ZQDMQJ+BGHpNog==",
+  "candidate": "2dec08ff2373f2bcce042bccd4b6f9e9b0fb59247578c5ce8dd6ce68ba9fe65d",
+  "sha256": "f1201af8ad59d01af0d0921c28b206c720845856679bac7cc29acc73fbf76644",
+  "integrity": "sha512-GQ0i1bPyeg2lAFA46HLQqBBzvmu5kmJnZ9Rgp2Cm6E1ljUU6uw3MOn0Wx0cctvpsrlst0s0QIGAR6FEHUH5RJw==",
   "size": 16375,
   "files": 22,
   "unpacked": 84070
