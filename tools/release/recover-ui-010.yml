@@ -1,0 +1,46 @@
+# Inert template. Activation is a separate owner-approved review.
+name: Finalize the existing UI 0.1.0 draft
+on:
+  workflow_dispatch:
+    inputs:
+      reviewed_main:
+        description: Reviewed recovery main commit (full SHA)
+        required: true
+        type: string
+      confirmation:
+        description: Enter FINALIZE 505657089 FOR 53009073685
+        required: true
+        type: string
+permissions: {}
+concurrency:
+  group: zudo-webui-release
+  cancel-in-progress: false
+jobs:
+  finalize:
+    if: >-
+      github.repository == 'Takazudo/zudo-webui' &&
+      github.repository_id == '1513536111' && !github.event.repository.fork &&
+      github.actor == 'Takazudo' && github.triggering_actor == 'Takazudo' &&
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+      github.run_number == '1' && github.run_attempt == '1' &&
+      inputs.reviewed_main == github.sha &&
+      inputs.confirmation == 'FINALIZE 505657089 FOR 53009073685'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      actions: read
+      pull-requests: read
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 26.15.0
+          package-manager-cache: false
+      - run: node tools/release/recover-ui-010.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
