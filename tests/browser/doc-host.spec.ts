@@ -456,3 +456,39 @@ test("density frame keeps control sizes when prose grows and follows system colo
     }
   }
 });
+
+test("a direct tablet fragment survives reflow before pageshow", async ({
+  page,
+}) => {
+  await page.setViewportSize(tablet);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.addInitScript(() => {
+    document.addEventListener("DOMContentLoaded", () => {
+      document.documentElement.style.fontSize = "20px";
+    });
+    // Simulate the content above the article shrinking between native
+    // fragment placement and the host's first chance to adopt the target.
+    addEventListener("load", () => {
+      const article =
+        document.querySelector<HTMLElement>("article.zd-content")!;
+      const target = article.querySelector<HTMLElement>("#tree")!;
+      // Establish the pre-reflow layout before invalidating the margin.
+      const top = target.getBoundingClientRect().top;
+      article.style.marginTop = "-64px";
+      article.dataset.initialShift = String(
+        top - target.getBoundingClientRect().top,
+      );
+    });
+  });
+  for (const query of ["", "?long"]) {
+    await page.setViewportSize(tablet);
+    await page.goto(chapter + query + "#tree");
+    await expect(page.locator("article.zd-content")).toHaveAttribute(
+      "data-initial-shift",
+      "64",
+    );
+    await expectAligned(page);
+    await page.setViewportSize(desktop);
+    await expectAligned(page);
+  }
+});

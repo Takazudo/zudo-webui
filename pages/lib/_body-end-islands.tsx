@@ -98,13 +98,31 @@ function keepChapterAnchor() {
       if (location.href === url) remember(true);
     });
   });
+  // On a fresh deep link, reflow can move the heading out of the proximity
+  // window before pageshow. Let early reader input cancel that initial jump.
+  const initialUrl = location.href;
+  const initial = new AbortController();
+  if (location.hash && location.pathname.startsWith("/docs/")) {
+    for (const type of ["wheel", "pointerdown", "keydown", "touchstart"]) {
+      addEventListener(type, () => initial.abort(), {
+        capture: true,
+        passive: true,
+        signal: initial.signal,
+      });
+    }
+  }
   addEventListener("pageshow", (event) => {
     // A reload can precede the router's scrollend update. Honor the fragment
     // on explicit reloads, leaving back/forward scroll restoration intact.
     const [navigation] = performance.getEntriesByType(
       "navigation",
     ) as PerformanceNavigationTiming[];
-    remember(!event.persisted && navigation?.type === "reload");
+    const direct =
+      navigation?.type === "navigate" &&
+      location.href === initialUrl &&
+      !initial.signal.aborted;
+    initial.abort();
+    remember(!event.persisted && (direct || navigation?.type === "reload"));
   });
   addEventListener("hashchange", () => remember());
   document.addEventListener("zfb:page-load", () => remember());
