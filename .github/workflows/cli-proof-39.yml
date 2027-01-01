@@ -1,0 +1,79 @@
+name: CLI 0.1.0 generated app review 39
+on:
+  push:
+    branches: [verify/zwebui-39-cli-462a70d0]
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    if: >-
+      github.event_name == 'push' &&
+      github.repository == 'Takazudo/zudo-webui' &&
+      github.event.repository.id == 1513536111 && !github.event.repository.fork &&
+      github.ref == 'refs/heads/verify/zwebui-39-cli-462a70d0' &&
+      github.event.created && !github.event.deleted && !github.event.forced &&
+      github.event.before == '0000000000000000000000000000000000000000' &&
+      github.event.after == github.sha && github.run_attempt == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify lineage and scope before setup
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$GITHUB_REF" = refs/heads/verify/zwebui-39-cli-462a70d0
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          head=462a70d0274c7b2f5a456dee80c420ad99625915
+          base=b75d967e9292fb46076eea926b5239e8331f21b8
+          test "$(git show -s --format=%P HEAD)" = "$head"
+          test "$(git rev-parse origin/release/create-zudo-webui-0.1.0)" = "$head"
+          test "$(git rev-parse origin/main)" = "$base"
+          test "$(git rev-parse HEAD~1^{tree})" = 408663abf11aaf085093795f23ac612dfd256498
+          test "$(git rev-parse HEAD~3)" = "$base"
+          test "$(git rev-parse HEAD~3^{tree})" = e3cfdca54a452f2de25b06fdbc35c4cceb022b20
+          test "$(git diff --no-renames --name-status HEAD^ HEAD)" = $'A\t.github/workflows/cli-proof-39.yml\nA\tscripts/cli-proof-39.mjs'
+          for file in .github/workflows/cli-proof-39.yml scripts/cli-proof-39.mjs; do
+            test "$(git ls-tree HEAD -- "$file" | cut -d' ' -f1)" = 100644
+          done
+          test -z "$(git status --porcelain)"
+      - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c
+        with:
+          version: 2026.12.20
+          cache: false
+      - name: Build the reviewed source and run its existing browser checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(node -v)" = v26.15.0
+          test "$(pnpm -v)" = 12.29.0
+          test -z "${PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH:-}"
+          root="$RUNNER_TEMP/cli39"
+          mkdir "$root"
+          git worktree add --detach "$root/site" HEAD^
+          cd "$root/site"
+          node tools/release/runtime.mjs
+          pnpm install --frozen-lockfile
+          pnpm --dir tests/consumers install --frozen-lockfile
+          pnpm --dir tools/deploy install --frozen-lockfile
+          pnpm build
+          pnpm exec playwright install --with-deps chromium --only-shell
+          git diff --exit-code
+          node "$GITHUB_WORKSPACE/scripts/cli-proof-39.mjs" --reference
+          test -z "$(git status --porcelain)"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: cli39-${{ github.sha }}
+          path: ${{ runner.temp }}/cli39/proof/
+          archive: true
+          compression-level: 0
+          if-no-files-found: error
+          include-hidden-files: false
+          overwrite: false
+          retention-days: 1
