@@ -10,6 +10,7 @@ import { Button } from "../../ui/button";
 
 export interface Slots {
   actions: Child;
+  feedback?: Child;
   list: Child;
   work: Child;
   right?: { label: string; content: Child };

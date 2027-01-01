@@ -64,6 +64,24 @@ export function documents() {
         </Button>
       </>
     ),
+    feedback: (
+      <>
+        <Show when={computed(() => page().failed.value)}>
+          {() => (
+            <Notice announce={id !== "second"} tone="error" urgent>
+              保存に失敗しました。入力を残しています。
+            </Notice>
+          )}
+        </Show>
+        <Show when={computed(() => page().success.value)}>
+          {() => (
+            <Notice announce={id !== "second"} tone="success">
+              このページを保存しました。
+            </Notice>
+          )}
+        </Show>
+      </>
+    ),
     work: (
       <>
         <div class="ex-bar">
@@ -82,20 +100,6 @@ export function documents() {
             ))}
           </div>
         </div>
-        <Show when={computed(() => page().failed.value)}>
-          {() => (
-            <Notice announce={id !== "second"} tone="error" urgent>
-              保存に失敗しました。入力を残しています。
-            </Notice>
-          )}
-        </Show>
-        <Show when={computed(() => page().success.value)}>
-          {() => (
-            <Notice announce={id !== "second"} tone="success">
-              このページを保存しました。
-            </Notice>
-          )}
-        </Show>
         <div class="ex-panes">
           <label
             class="ex-edit"
@@ -224,7 +228,7 @@ export function journal(revealArticle: () => void) {
   const count = computed(
     () => "コメント（" + current().comments.value.length + "）",
   );
-  function add(id: string) {
+  function add(id: string, submit: HTMLButtonElement) {
     const entry = current();
     if (!entry.draft.value.trim()) {
       entry.invalid.value = true;
@@ -239,6 +243,11 @@ export function journal(revealArticle: () => void) {
     ];
     entry.draft.value = "";
     entry.feedback.value = "コメントを追加しました。";
+    // The new paragraph can push the focused button below the reader.
+    requestAnimationFrame(() => {
+      if (document.activeElement === submit)
+        submit.scrollIntoView({ block: "nearest", inline: "nearest" });
+    });
   }
   return (id: string): Slots => {
     function jump(key: string) {
@@ -308,15 +317,17 @@ export function journal(revealArticle: () => void) {
           </p>
         </>
       ),
+      feedback: (
+        <Show when={computed(() => !!current().feedback.value)}>
+          {() => (
+            <Notice announce={id !== "second"} tone="info">
+              {computed(() => current().feedback.value)}
+            </Notice>
+          )}
+        </Show>
+      ),
       work: (
         <>
-          <Show when={computed(() => !!current().feedback.value)}>
-            {() => (
-              <Notice announce={id !== "second"} tone="info">
-                {computed(() => current().feedback.value)}
-              </Notice>
-            )}
-          </Show>
           <div class="ex-reader" id={id + "reader"}>
             <article class="zui-prose">
               <div class="ex-kicker">Studio Journal　/　{field(1)}</div>
@@ -386,7 +397,9 @@ export function journal(revealArticle: () => void) {
                       </Notice>
                     )}
                   </Show>
-                  <Button on:click={() => add(id)}>追加</Button>
+                  <Button on:click={(event) => add(id, event.currentTarget)}>
+                    追加
+                  </Button>
                 </div>
               </section>
             </article>

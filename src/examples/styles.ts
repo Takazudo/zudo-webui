@@ -303,6 +303,9 @@ export const styles = `
   justify-items: start;
   gap: var(--spacing-zui-ui-item);
 }
+.ex-reply > button {
+  scroll-margin-block: var(--spacing-zui-ui-group);
+}
 .ex-reply label {
   width: 100%;
 }

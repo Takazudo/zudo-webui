@@ -30,6 +30,7 @@ for (const product of ["team", "pattern"]) {
                 "section",
                 { id },
                 slots.actions,
+                slots.feedback,
                 team ? slots.work : slots.right!.content,
               );
             }),
@@ -114,7 +115,7 @@ test("a failed document save remains an ordinary error", async () => {
   const view = renderClient(
     h(() => {
       const doc = documents()("doc");
-      return h("main", null, doc.actions, doc.work);
+      return h("main", null, doc.actions, doc.feedback, doc.work);
     }, null),
     { document },
   );

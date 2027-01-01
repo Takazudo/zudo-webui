@@ -650,3 +650,76 @@ test("Pattern comparison exposes one live region and describes both seed inputs"
   await fields.first().fill("398");
   await expect(page.getByText(message, { exact: true })).toHaveCount(0);
 });
+
+for (const app of ["doc", "team"]) {
+  test(
+    app + " keeps header feedback visible while comparing lists",
+    async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await open(page, app);
+      await button(page, "明暗を並べる").press("Enter");
+      const doc = app === "doc";
+      const second = page.locator(".ex-frame").last();
+      const list = second.locator('[data-region="list"]');
+      await second
+        .getByRole("button", { name: doc ? "ページ" : "記事一覧", exact: true })
+        .press("Enter");
+      await expect(list).toBeFocused();
+      const action = (name: string) =>
+        second.getByRole("button", { name, exact: true });
+      const first = doc ? "失敗を試す" : "記事を保存";
+      const next = doc ? "再試行" : "保存を解除";
+      const message = doc
+        ? "保存に失敗しました。入力を残しています。"
+        : "記事を保存しました。";
+      await action(first).press("Enter");
+      await expect(action(doc ? first : next)).toBeFocused();
+      await expect(list).toBeVisible();
+      await mirroredMessage(page, message, doc ? "alert" : "status");
+      await action(next).press("Enter");
+      await expect(action(doc ? "保存" : first)).toBeFocused();
+      await expect(page.getByText(message, { exact: true })).toHaveCount(0);
+      await mirroredMessage(
+        page,
+        doc ? "このページを保存しました。" : "保存を解除しました。",
+        "status",
+      );
+      await expect(list).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(second.locator('[data-region="work"]')).toBeFocused();
+    },
+  );
+}
+
+for (const [width, height] of [
+  [1440, 900],
+  [390, 844],
+]) {
+  test.describe("Team reply at " + width + "px", () => {
+    test.use({ viewport: { width, height }, hasTouch: width === 390 });
+    test("keeps the focused Add button in view after inserting a comment", async ({
+      page,
+    }) => {
+      await open(page, "team");
+      await button(page, "明暗を並べる").press("Enter");
+      const dark = page.locator(".ex-frame").last();
+      const add = dark.getByRole("button", { name: "追加", exact: true });
+      const field = dark.getByLabel("コメントを書く");
+      await add.press("Enter");
+      await expect(field).toBeFocused();
+      await expect(field).toHaveAccessibleDescription(
+        "コメントを入力してください。",
+      );
+      const reply = "録音を聴きました。".repeat(12);
+      await field.fill(reply);
+      await expect(field).not.toHaveAttribute("aria-describedby");
+      await page.keyboard.press("Tab");
+      await expect(add).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(dark.locator(".ex-comments p").last()).toContainText(reply);
+      await expect(field).toHaveValue("");
+      await expect(add).toBeFocused();
+      await expect(add).toBeInViewport({ ratio: 1 });
+    });
+  });
+}

@@ -74,6 +74,7 @@ export default function Examples({ product }: { product: Product }) {
           </span>
           <div class="ex-actions">{slots.actions}</div>
         </header>
+        {slots.feedback}
         <nav class="ex-tabs" aria-label="パネル">
           {labels.map(([key, label]) => (
             <button
