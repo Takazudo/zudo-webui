@@ -63,6 +63,7 @@ mise exec -- pnpm test
 mise exec -- pnpm build
 mise exec -- pnpm check:links
 mise exec -- node scripts/check-assets.mjs
+ZUI_TEST_DIST_CSS=1 mise exec -- pnpm exec vitest run tests/token-compat.test.ts
 mise exec -- pnpm exec playwright install --with-deps chromium --only-shell
 mise exec -- pnpm build:packages
 mise exec -- pnpm test:packages

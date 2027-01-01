@@ -132,10 +132,14 @@ test("legacy palette aliases are separate from the stable, ordered ramps", () =>
   expect(aliases.map((m) => m[2]).sort()).toEqual(
     manifest.UI_PALETTE_COLORS.map((c) => c.cssVar).sort(),
   );
-  for (const [, legacy] of aliases) {
+  for (const [, legacy, step] of aliases) {
     expect(
       manifest.UI_COLOR_TOKENS.find((row) => row.cssVar === legacy),
-    ).toMatchObject({ group: "legacy", readonly: true });
+    ).toMatchObject({
+      group: "legacy",
+      readonly: true,
+      default: "var(" + step + ")",
+    });
     expect(
       manifest.UI_PALETTE_COLORS.some((row) => row.cssVar === legacy),
     ).toBe(false);

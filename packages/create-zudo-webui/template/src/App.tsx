@@ -99,12 +99,14 @@ export default function App() {
               <input
                 name="memo"
                 aria-invalid={invalid}
-                aria-describedby="error"
+                aria-describedby={computed(() =>
+                  invalid.value ? "error" : null,
+                )}
                 on:input={() => (invalid.value = false)}
               />
             </label>
             <div id="error" hidden={computed(() => !invalid.value)}>
-              <Notice tone="error" urgent>
+              <Notice tone="error" data-zui-notice-kind="input-error" urgent>
                 メモを入力してください。
               </Notice>
             </div>

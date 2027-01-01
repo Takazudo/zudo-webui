@@ -133,6 +133,49 @@ async function reference(page, url, id) {
   return data;
 }
 
+async function expectValidMemo(input, error) {
+  await expect(input).toHaveAttribute("aria-invalid", "false");
+  await expect(input).not.toHaveAttribute("aria-describedby");
+  await expect(input).toHaveAccessibleDescription("");
+  await expect(error).toBeHidden();
+}
+
+async function checkMemoColors(notice, mode) {
+  await expect(notice).toHaveAttribute("data-tone", "error");
+  await expect(notice).toHaveAttribute("data-zui-notice-kind", "input-error");
+  // The default swatches coincide. Compare the live field error with an
+  // unmarked communication error under distinct overrides for this theme.
+  const pairs = await notice.evaluate((field, theme) => {
+    const sheet = document.createElement("style");
+    sheet.textContent = `:root {
+      --color-zui-error-${theme}: #112233;
+      --color-zui-error-bg-${theme}: #e1e2e3;
+      --color-zui-danger-${theme}: #aabbcc;
+      --color-zui-danger-bg-${theme}: #121314;
+    }`;
+    const network = field.cloneNode(false);
+    network.removeAttribute("data-zui-notice-kind");
+    network.removeAttribute("role");
+    network.setAttribute("aria-hidden", "true");
+    const pair = (element) => {
+      const style = getComputedStyle(element);
+      return [style.color, style.backgroundColor];
+    };
+    try {
+      document.head.append(sheet);
+      field.after(network);
+      return [pair(field), pair(network)];
+    } finally {
+      network.remove();
+      sheet.remove();
+    }
+  }, mode);
+  assert.deepEqual(pairs, [
+    ["rgb(17, 34, 51)", "rgb(225, 226, 227)"],
+    ["rgb(170, 187, 204)", "rgb(18, 19, 20)"],
+  ]);
+}
+
 async function exercise(page, url, id, mode, touch) {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -141,9 +184,11 @@ async function exercise(page, url, id, mode, touch) {
   const save = page.locator(".zui-button");
   const query = page.getByRole("searchbox");
   const input = page.locator("[name=memo]");
+  const error = page.locator("#error");
   const theme = page.locator("select").first();
   const density = page.locator("select").last();
   await expect(folder).toBeEnabled();
+  await expectValidMemo(input, error);
   await expect(page.locator("main")).toHaveCSS(
     "background-color",
     colors[mode],
@@ -271,9 +316,15 @@ async function exercise(page, url, id, mode, touch) {
   await expect(page.getByRole("alert")).toContainText("メモを入力");
   await expect(input).toBeFocused();
   await expect(input).toHaveAttribute("aria-invalid", "true");
+  await expect(input).toHaveAttribute("aria-describedby", "error");
+  await expect(input).toHaveAccessibleDescription("メモを入力してください。");
+  await expect(error).toBeVisible();
   await shot(page, id + "-error");
+  await checkMemoColors(error.getByRole("alert"), mode);
   const memo = "音の立ち上がりと余韻を聴き比べます。".repeat(12);
   await input.fill(memo);
+  await expect(input).toBeFocused();
+  await expectValidMemo(input, error);
   await save.press("Enter");
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText(memo);

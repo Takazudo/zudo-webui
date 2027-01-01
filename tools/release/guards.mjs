@@ -78,6 +78,36 @@ export function merger(env, event, commit, pr, row) {
   assert.deepEqual(commit.files.map((f) => f.filename).sort(), expected);
   assert(commit.files.every((f) => f.status === "added"));
 }
+
+// Reviewed pins stay canonical UTC. GitHub may serialize the same instant
+// with a numeric offset. Never round fractions or infer an unknown offset.
+/** @param {unknown} actual @param {unknown} pin */
+function checkRulesetRevision(actual, pin) {
+  assert(
+    typeof actual === "string" && typeof pin === "string" && pin.length === 24,
+    "ruleset timestamps",
+  );
+  const match =
+    /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3})(Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.exec(
+      actual,
+    );
+  assert(match && match[2] !== "-00:00", "ruleset timestamp or offset");
+  // Date.parse normalizes e.g. February 30 and 24:00. Reject those before
+  // applying the offset, even when they would resolve to the pinned instant.
+  const wall = match[1] + "Z";
+  const local = Date.parse(wall);
+  assert(
+    Number.isFinite(local) && new Date(local).toISOString() === wall,
+    "ruleset calendar",
+  );
+  const instant = Date.parse(actual);
+  assert(
+    Number.isFinite(instant) && instant <= Date.now(),
+    "ruleset revision time",
+  );
+  assert.equal(new Date(instant).toISOString(), pin, "ruleset revision");
+}
+
 /**
  * @param {ApiRecord} branch
  * @param {string} sha
@@ -87,26 +117,19 @@ export function merger(env, event, commit, pr, row) {
 export function protection(branch, sha, rule, pin) {
   same(branch, { name: "main", protected: true });
   assert.equal(branch.commit.sha, sha, "stale main");
-  assert(pin.checks.includes("verify"));
-  assert.deepEqual(
-    [...branch.protection.required_status_checks.contexts].sort(),
-    [...pin.checks].sort(),
-  );
-  assert(
-    Number.isSafeInteger(pin.id) &&
-      pin.id > 0 &&
-      Number.isFinite(Date.parse(pin.updated_at)),
-  );
+  assert(Array.isArray(pin.checks) && pin.checks.includes("verify"));
+  assert(Number.isSafeInteger(pin.id) && pin.id > 0);
+  checkRulesetRevision(rule.updated_at, pin.updated_at);
   same(rule, {
     id: pin.id,
-    updated_at: pin.updated_at,
     source: repo,
     source_type: "Repository",
     target: "tag",
     enforcement: "active",
   });
   // A read-only token can omit bypass_actors. The reviewed admin revision is mandatory.
-  assert.deepEqual(rule.bypass_actors ?? [], []);
+  if (Object.hasOwn(rule, "bypass_actors"))
+    assert.deepEqual(rule.bypass_actors, []);
   assert.deepEqual(rule.rules.map((x) => x.type).sort(), [
     "deletion",
     "update",
@@ -117,6 +140,149 @@ export function protection(branch, sha, rule, pin) {
     "refs/tags/zudo-webui-attempt/**/*",
     "refs/tags/zudo-webui-v*",
   ]);
+}
+// The effective endpoint only returns active rules applying to the queried
+// branch. The reviewed repository ruleset must itself still enforce verify.
+export const mainRuleset = 30967796;
+const actionsApp = 15368;
+
+/**
+ * @param {ApiRecord} branch
+ * @param {string} sha
+ * @param {unknown} rules
+ * @param {ApiRecord} pin
+ * @param {ApiRecord} revision
+ */
+export function mainProtection(branch, sha, rules, pin, revision) {
+  same(revision, {
+    id: mainRuleset,
+    target: "branch",
+    enforcement: "active",
+    source: repo,
+    source_type: "Repository",
+  });
+  checkRulesetRevision(revision.updated_at, "2026-12-31T10:06:22.373Z");
+  if (Object.hasOwn(revision, "bypass_actors"))
+    assert.deepEqual(revision.bypass_actors, []);
+  assert.deepEqual(revision.conditions.ref_name.exclude, []);
+  assert.deepEqual([...revision.conditions.ref_name.include].sort(), [
+    "refs/heads/develop",
+    main,
+  ]);
+  assert(
+    Array.isArray(revision.rules) && revision.rules.length === 4,
+    "branch rule count",
+  );
+  same(branch, { name: "main", protected: true });
+  assert.equal(branch.commit.sha, sha, "stale main");
+  const classic = branch.protection;
+  const { contexts, checks } = classic.required_status_checks;
+  assert.equal(typeof classic.enabled, "boolean");
+  assert(Array.isArray(contexts) && Array.isArray(checks));
+  assert(
+    classic.enabled || (!contexts.length && !checks.length),
+    "disabled classic checks",
+  );
+  assert(Array.isArray(pin.checks) && pin.checks.includes("verify"));
+  const required = new Set();
+  /** @param {unknown} rows @param {"app_id" | "integration_id"} field */
+  function add(rows, field) {
+    assert(Array.isArray(rows));
+    const local = new Set();
+    for (const row of rows) {
+      assert(
+        typeof row.context === "string" &&
+          row.context.trim() === row.context &&
+          row.context.length,
+      );
+      assert(!local.has(row.context), "duplicate check");
+      assert(
+        !Object.hasOwn(row, field === "app_id" ? "integration_id" : "app_id"),
+        "ambiguous publisher",
+      );
+      assert.equal(row[field], actionsApp, "check publisher");
+      local.add(row.context);
+      required.add(row.context);
+    }
+    return [...local].sort();
+  }
+  assert.deepEqual(
+    add(checks, "app_id"),
+    [...contexts].sort(),
+    "classic check identities",
+  );
+  assert(Array.isArray(rules), "effective main rules");
+  const seen = new Set();
+  for (const rule of rules) {
+    const { ruleset_id: id, type, parameters: params } = rule;
+    same(rule, { ruleset_source: repo, ruleset_source_type: "Repository" });
+    assert(Number.isSafeInteger(id) && id > 0 && id !== pin.id);
+    const key = id + ":" + type;
+    assert(!seen.has(key), "duplicate rule");
+    seen.add(key);
+    if (id === mainRuleset) {
+      /** @type {ApiRecord[]} */
+      const matching = revision.rules.filter((entry) => entry.type === type);
+      assert.equal(matching.length, 1, "missing branch rule");
+      assert.deepEqual(params, matching[0].parameters, "branch parameters");
+    }
+    switch (type) {
+      case "required_status_checks": {
+        assert.equal(
+          typeof params.strict_required_status_checks_policy,
+          "boolean",
+        );
+        const names = add(params.required_status_checks, "integration_id");
+        assert(
+          names.length && (id !== mainRuleset || names.includes("verify")),
+          "required verify",
+        );
+        break;
+      }
+      case "pull_request":
+        if (id === mainRuleset)
+          assert.equal(
+            params.required_approving_review_count,
+            0,
+            "main PR approval policy",
+          );
+        assert(
+          Number.isSafeInteger(params.required_approving_review_count) &&
+            params.required_approving_review_count >= 0 &&
+            params.required_approving_review_count <= 6,
+        );
+        assert(
+          Array.isArray(params.allowed_merge_methods) &&
+            params.allowed_merge_methods.includes("merge"),
+          "normal PR merge",
+        );
+        for (const field of [
+          "dismiss_stale_reviews_on_push",
+          "require_code_owner_review",
+          "require_last_push_approval",
+          "required_review_thread_resolution",
+        ])
+          assert.equal(typeof params[field], "boolean", field);
+        break;
+      case "deletion":
+      case "non_fast_forward":
+        break;
+      default:
+        throw Error("unreviewed main rule");
+    }
+  }
+  for (const type of [
+    "required_status_checks",
+    "pull_request",
+    "deletion",
+    "non_fast_forward",
+  ])
+    assert(seen.has(mainRuleset + ":" + type), "missing main rule " + type);
+  assert.deepEqual(
+    [...required].sort(),
+    [...pin.checks].sort(),
+    "effective required checks",
+  );
 }
 /**
  * @param {ApiRecord} run
@@ -251,8 +417,20 @@ export function draftBody(row, body, sha) {
  * @param {ApiRecord} result
  * @param {ApiRecord} expected
  */
+export function sameRelease(result, expected) {
+  // The GitHub editor can return CRLF. Never rewrite the approved notes,
+  // their digest, the claim receipt or any other response field.
+  assert(typeof result.body === "string" && typeof expected.body === "string");
+  const body = result.body.replaceAll("\r\n", "\n");
+  assert(!body.includes("\r"), "lone CR in release body");
+  same({ ...result, body }, expected);
+}
+/**
+ * @param {ApiRecord} result
+ * @param {ApiRecord} expected
+ */
 export function revision(result, expected) {
-  same(result, { ...expected, assets: [], published_at: null });
+  sameRelease(result, { ...expected, assets: [], published_at: null });
   same(result.author, { login: "github-actions[bot]", id: 41898282 });
   assert(
     result.node_id &&
@@ -265,4 +443,27 @@ export function revision(result, expected) {
     created: result.created_at,
     updated: result.updated_at,
   };
+}
+
+// Reject partial or stale rule snapshots. Never follow a pagination URL
+// with the workflow token or fall back to classic protection alone.
+/** @param {string | undefined} token @param {typeof fetch} get */
+export async function readMainRules(token, get = fetch) {
+  const path =
+    "https://api.github.com/repos/" +
+    repo +
+    "/rules/branches/main?per_page=100";
+  assert(token, "missing GitHub token");
+  const response = await get(path, {
+    redirect: "error",
+    signal: AbortSignal.timeout(25000),
+    headers: { Authorization: "Bearer " + token, "Cache-Control": "no-cache" },
+  });
+  assert.equal(response.status, 200, "effective main rules");
+  assert(!response.headers.has("link"), "paginated main rules");
+  const date = Date.parse(response.headers.get("date") ?? "");
+  assert(Math.abs(Date.now() - date) <= 60000, "main rules clock");
+  const rules = await response.json();
+  assert(Array.isArray(rules) && rules.length < 100, "incomplete main rules");
+  return rules;
 }

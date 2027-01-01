@@ -1,0 +1,30 @@
+{
+  "slug": "create-zudo-webui",
+  "version": "0.1.0",
+  "previous": null,
+  "source": "b75d967e9292fb46076eea926b5239e8331f21b8",
+  "notes": "8ad813944b0d9f4a4adf13cede580daaf3410854cf6942de8c31bd816f6d856e",
+  "name": "@takazudo/create-zudo-webui",
+  "directory": "packages/create-zudo-webui",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Takazudo/zudo-webui.git",
+    "directory": "packages/create-zudo-webui"
+  },
+  "dependencies": {
+    "dependencies": {},
+    "optionalDependencies": {},
+    "peerDependencies": {},
+    "devDependencies": {}
+  },
+  "webui": {
+    "version": "0.1.0",
+    "integrity": "sha512-GQ0i1bPyeg2lAFA46HLQqBBzvmu5kmJnZ9Rgp2Cm6E1ljUU6uw3MOn0Wx0cctvpsrlst0s0QIGAR6FEHUH5RJw=="
+  },
+  "candidate": "0b49b94376a368901eb13d98a967708ac7d0f7ce4e474a5c8c5ff700411807f6",
+  "sha256": "93d8c545d7eb70e031839abaa8057449290486978e41d2702681d86289836845",
+  "integrity": "sha512-bxq7PwUxpPt+XmAmNAiFtjug+/zdUpsXoPQcCJvNvosEibLpmYjUnxPZ7YhnQ52P0T4IyrYfE38X6sca8JCLuw==",
+  "size": 4986,
+  "files": 11,
+  "unpacked": 11404
+}

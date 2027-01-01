@@ -181,6 +181,15 @@ test("scoped CLI rows agree with the dashboard, preview and frame write policy",
     "var(--size-zui-ui-compact-control)",
     "var(--size-zui-ui-standard-control)",
   ]);
+  const sources = UI_TOKEN_VARIANTS.filter(
+    (row) =>
+      row.cssVar === "--size-zui-ui-standard-control" ||
+      row.cssVar === "--size-zui-ui-compact-control",
+  );
+  expect(sources.map((row) => [row.cssVar, row.value]).sort()).toEqual([
+    ["--size-zui-ui-compact-control", "1.75rem"],
+    ["--size-zui-ui-standard-control", "2.25rem"],
+  ]);
   expect(rows.every((v) => v.readonly)).toBe(true);
   await page.goto("/tokens/");
   const declarations = page
@@ -252,6 +261,9 @@ test("scoped CLI rows agree with the dashboard, preview and frame write policy",
   ).toBe("");
   for (const density of ["compact", "standard"]) {
     const element = frame.locator('[data-density="' + density + '"]').first();
+    expect(rows.find((v) => v.selector?.includes(density))?.value).toBe(
+      "var(--size-zui-ui-" + density + "-control)",
+    );
     const value = density === "compact" ? "1.75rem" : "2.25rem";
     expect(
       await element.evaluate(

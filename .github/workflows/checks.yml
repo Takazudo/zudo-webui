@@ -49,6 +49,7 @@ jobs:
           pnpm build
           pnpm check:links
           node scripts/check-assets.mjs
+          ZUI_TEST_DIST_CSS=1 pnpm exec vitest run tests/token-compat.test.ts
           node tools/deploy/cf-site.mjs deploy ./dist --dry-run --no-provision
       - name: Release contracts
         run: |
@@ -59,8 +60,20 @@ jobs:
       - name: Test the built site
         run: |
           pnpm exec playwright install --with-deps chromium --only-shell
+          find dist -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/host-before-packages"
           pnpm build:packages
           pnpm test:packages
+          find dist -type f -print0 | sort -z | xargs -0 sha256sum | cmp - "$RUNNER_TEMP/host-before-packages"
+          sha256sum test-results/packages/*.png
+          node <<'NODE'
+          const metrics = require("./test-results/packages/metrics.json");
+          console.log(metrics.browser);
+          for (const [id, rows] of Object.entries(metrics)) {
+            if (Array.isArray(rows)) {
+              console.log(id, rows.length, JSON.stringify(rows.filter(row => row.size === 16)));
+            }
+          }
+          NODE
           pnpm test:e2e
           pnpm exec playwright test -c tests/docs.playwright.ts
           pnpm exec playwright test -c tests/examples.playwright.ts
