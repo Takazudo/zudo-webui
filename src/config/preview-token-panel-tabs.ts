@@ -1,3 +1,4 @@
+import { migratePaletteJSON } from "./preview-token-panel-import.ts";
 import type { ColorClusterExtras, TabConfig, TierConfig } from "@takazudo/zdtp";
 import { buildUiTokenTabs } from "@takazudo/zudo-sg/token-dashboard";
 import * as tokens from "../styleguide/token-manifest.ts";
@@ -94,3 +95,25 @@ export const tabs: TabConfig[] = [
   tab("font"),
   tab("size"),
 ];
+
+// SG 0.16.8 has no pre-import callback. Normalize only the preview panel's
+// JSON field before ZDTP reads it. The converted document remains visible
+// for review, and nothing is applied until the user chooses Load.
+if (typeof document !== "undefined") {
+  document.addEventListener(
+    "input",
+    (event) => {
+      const field = event.target;
+      if (
+        !(field instanceof HTMLTextAreaElement) ||
+        !field.matches(
+          'dialog.sg-preview-design-token-panel-modal[data-design-token-panel-modal-variant="import"] textarea',
+        )
+      )
+        return;
+      const next = migratePaletteJSON(field.value);
+      if (next !== field.value) field.value = next;
+    },
+    true,
+  );
+}

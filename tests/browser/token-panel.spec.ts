@@ -140,3 +140,46 @@ test("palette changes and semantic references reach the real button independentl
   await page.locator('[data-zdtp-action="reset"]').click();
   await expect(save).toHaveCSS("background-color", light);
 });
+
+test("Load migrates the old swatch and its alias without enabling alias writes", async ({
+  page,
+}) => {
+  await open(page, "/components/button/");
+  const frame = page.frameLocator("iframe").first();
+  const save = frame.getByRole("button", { name: "保存", exact: true });
+  const root = frame.locator("html");
+  const light = "rgb(137, 86, 41)";
+  await expect(save).toHaveCSS("background-color", light);
+  await page.locator('[data-zdtp-action="import"]').click();
+  const dialog = page.getByRole("dialog", { name: "Load Design Tokens" });
+  await dialog.getByLabel("Design tokens JSON").fill(
+    JSON.stringify({
+      $schema: "zudo-design-tokens/v3",
+      tabs: {
+        "ui-palette": {
+          swatches: {
+            "--palette-zui-brand-4": "#456789",
+            "--palette-zui-orange-light": "#abcdef",
+          },
+        },
+      },
+    }),
+  );
+  const load = dialog.getByRole("button", { name: "Load", exact: true });
+  await expect(load).toBeVisible();
+  await expect(save).toHaveCSS("background-color", light);
+  await load.click();
+  await expect(save).toHaveCSS("background-color", "rgb(171, 205, 239)");
+  await expect(root).toHaveCSS("--palette-zui-brand-4", "#456789");
+  expect(
+    await root.evaluate((el) =>
+      el.style.getPropertyValue("--palette-zui-orange-light"),
+    ),
+  ).toBe("");
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(save).toHaveCSS("background-color", "rgb(174, 133, 86)");
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.locator('[data-zdtp-action="reset"]').click();
+  await expect(save).toHaveCSS("background-color", light);
+});

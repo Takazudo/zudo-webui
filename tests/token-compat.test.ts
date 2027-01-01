@@ -7,8 +7,22 @@ import {
 } from "@takazudo/zfb/zudo-react/testing";
 import { Notice, type NoticeProps } from "../ui/notice";
 import { States, Retry } from "../ui/notice/notice.stories";
-import { deserialize, SCHEMA_V3 } from "@takazudo/zdtp";
-import { createPreviewTokenPanelConfig } from "@takazudo/zudo-sg/token-tweak";
+import {
+  configurePanel,
+  deserialize,
+  SCHEMA_V2,
+  SCHEMA_V3,
+} from "@takazudo/zdtp";
+import {
+  buildFrameTokenPolicy,
+  createPreviewTokenPanelConfig,
+  registerPreviewIframe,
+  unregisterPreviewIframe,
+} from "@takazudo/zudo-sg/token-tweak";
+import {
+  legacyPalette,
+  migratePaletteJSON,
+} from "../src/config/preview-token-panel-import";
 import { tabs } from "../src/config/preview-token-panel-tabs";
 import { UI_TOKEN_VARIANTS as variants } from "../src/styleguide/token-manifest";
 
@@ -324,4 +338,192 @@ test("zdtp v3 import preserves the existing SG palette item IDs and references",
   expect(state.color.semanticMappings["ui-color-zui-link-light"]).toEqual({
     ref,
   });
+});
+
+const swatches = {
+  "--palette-zui-brand-4": "#456789",
+  "--palette-zui-orange-light": "#abcdef",
+};
+const legacyJSON = JSON.stringify({
+  $schema: SCHEMA_V3,
+  tabs: { "ui-palette": { swatches } },
+});
+
+test("zdtp v3 restores both legacy and numbered swatches in the host palette", () => {
+  const palette = legacyPalette;
+  expect(palette.tiers.map((tier) => tier.id)).toEqual(["swatches"]);
+  for (const item of palette.tiers[0].items)
+    expect(item.id).toBe("ui-" + item.cssVar.slice(2));
+  const { state, unknownTokens, warnings } = deserialize(
+    JSON.parse(legacyJSON),
+    {},
+    { ...config, tabs: [palette], applySink: undefined },
+  );
+  expect(unknownTokens).toEqual([]);
+  expect(warnings).toEqual([]);
+  expect(state.tabs?.["ui-palette"]).toMatchObject({
+    swatches: {
+      "ui-palette-zui-brand-4": "#456789",
+      "ui-palette-zui-orange-light": "#abcdef",
+    },
+  });
+});
+
+test(
+  "preview Load restores both old swatches without writing aliases",
+  { timeout: 20000 },
+  async () => {
+    const frame = document.createElement("iframe");
+    // Capture the real SG bridge messages without loading an iframe in happy-dom.
+    const messages = vi.fn();
+    Object.defineProperty(frame, "contentWindow", {
+      value: { postMessage: messages },
+    });
+    registerPreviewIframe(frame);
+    const panel = configurePanel(config);
+    function applied() {
+      const result = new Map<string, string>();
+      for (const [message] of messages.mock.calls) {
+        if (message.type === "apply-css-vars") {
+          for (const [name, value] of message.vars) result.set(name, value);
+        } else if (message.type === "clear-css-vars") {
+          for (const name of message.names) result.delete(name);
+        }
+      }
+      return result;
+    }
+    try {
+      panel.open();
+      const find = (selector: string) => {
+        const el = document.querySelector<HTMLElement>(selector);
+        if (!el) throw Error("Missing panel element: " + selector);
+        return el;
+      };
+      await vi
+        .waitFor(() => find('[data-zdtp-action="import"]'))
+        .then((button) => button.click());
+      const input = (await vi.waitFor(() =>
+        find('dialog[data-design-token-panel-modal-variant="import"] textarea'),
+      )) as HTMLTextAreaElement;
+      input.value = legacyJSON;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      const load = await vi.waitFor(() => {
+        const button = Array.from(
+          input
+            .closest("dialog")!
+            .querySelectorAll<HTMLElement>('[role="button"]'),
+        ).find(
+          (b) =>
+            b.textContent?.trim() === "Load" ||
+            b.getAttribute("aria-label") === "Load",
+        );
+        if (!button) throw Error("Load unavailable");
+        return button;
+      });
+      expect(applied().get("--palette-zui-brand-4")).not.toBe("#456789");
+      load.click();
+      await vi.waitFor(() =>
+        expect(applied().get("--palette-zui-brand-4")).toBe("#456789"),
+      );
+      expect(applied().get("--color-zui-primary-light")).toBe("#abcdef");
+      expect(applied().get("--color-zui-unread-light")).toBe("#abcdef");
+      expect(applied().has("--palette-zui-orange-light")).toBe(false);
+      expect(applied().has("--color-zui-primary")).toBe(false);
+    } finally {
+      panel.destroy();
+      unregisterPreviewIframe(frame);
+      config.applySink!.clear([...applied().keys()]);
+    }
+  },
+);
+
+test("v2 raw and v3 swatches migrate through the 143 live targets", () => {
+  const policy = buildFrameTokenPolicy({ tabs, variants });
+  expect(policy).toEqual({ allow: expect.any(Array) });
+  const editable = variants.filter((v) => !v.readonly).map((v) => v.cssVar);
+  expect(editable).toHaveLength(143);
+  expect(policy).toEqual({ allow: editable });
+  for (const text of [
+    legacyJSON,
+    JSON.stringify({
+      $schema: SCHEMA_V2,
+      tabs: { "ui-palette": { raw: swatches } },
+    }),
+  ]) {
+    const upgraded = migratePaletteJSON(text);
+    expect(migratePaletteJSON(upgraded)).toBe(upgraded);
+    const { state, unknownTokens, warnings } = deserialize(
+      JSON.parse(upgraded),
+      {},
+      config,
+    );
+    expect(unknownTokens).toEqual([]);
+    expect(warnings).toEqual([]);
+    expect(state.tabs?.palette).toEqual({
+      "zui-brand": { "ui-palette-zui-brand-4": "#456789" },
+    });
+    expect(state.color.semanticMappings).toEqual({
+      "ui-color-zui-primary-light": { literal: "#abcdef" },
+      "ui-color-zui-unread-light": { literal: "#abcdef" },
+    });
+  }
+});
+
+test("modern overrides win, unknown names remain visible and unrelated inputs are untouched", () => {
+  const doc = JSON.parse(legacyJSON);
+  doc.tabs["ui-palette"].swatches["--unknown"] = "#777777";
+  doc.tabs.palette = { "zui-brand": { "--palette-zui-brand-4": "#123456" } };
+  doc.tabs.color = {
+    semantic: { "--color-zui-primary-light": { literal: "#abcd00" } },
+  };
+  const converted = JSON.parse(migratePaletteJSON(JSON.stringify(doc)));
+  expect(converted.tabs["ui-palette"]).toEqual({
+    swatches: { "--unknown": "#777777" },
+  });
+  expect(converted.tabs.palette).toEqual(doc.tabs.palette);
+  expect(converted.tabs.color.semantic).toEqual({
+    "--color-zui-primary-light": { literal: "#abcd00" },
+    "--color-zui-unread-light": { literal: "#abcdef" },
+  });
+  for (const text of [
+    legacyJSON.slice(0, -1),
+    legacyJSON.replace(SCHEMA_V3, "other"),
+    JSON.stringify({ $schema: SCHEMA_V3, tabs: { palette: doc.tabs.palette } }),
+  ])
+    expect(migratePaletteJSON(text)).toBe(text);
+  const input = document.createElement("textarea");
+  document.body.append(input);
+  try {
+    input.value = legacyJSON;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(input.value).toBe(legacyJSON);
+  } finally {
+    input.remove();
+  }
+});
+
+test("all 46 exported alias defaults restore their 72 live references", () => {
+  const old = Object.fromEntries(
+    variants
+      .filter((v) => v.group === "legacy")
+      .map((v) => [v.cssVar, v.value]),
+  );
+  expect(Object.keys(old)).toHaveLength(46);
+  const migrated = migratePaletteJSON(
+    JSON.stringify({
+      $schema: SCHEMA_V2,
+      tabs: { "ui-palette": { raw: old } },
+    }),
+  );
+  const { state, warnings, unknownTokens } = deserialize(
+    JSON.parse(migrated),
+    {},
+    config,
+  );
+  expect(warnings).toEqual([]);
+  expect(unknownTokens).toEqual([]);
+  expect(Object.keys(state.color.semanticMappings)).toHaveLength(72);
+  expect(state.color.semanticMappings).toEqual(
+    config.tabs[0].colorExtras!.semanticDefaults,
+  );
 });
