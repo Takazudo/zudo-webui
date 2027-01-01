@@ -36,6 +36,7 @@ import {
   registryState,
   verifyRegistry,
   Pending,
+  AttestationPending,
   submit,
   install,
 } from "./registry.mjs";
@@ -326,17 +327,25 @@ async function packageArtifact(ctx) {
   assert.equal(env.PACK_DIGEST, ctx.row.sha256);
 }
 /**
- * @param {Context} ctx
- * @param {boolean} wait
+ * Only repeat the registry reads. Finalize has already verified this version
+ * and may wait solely for the attestations endpoint to propagate.
+ * @param {"verify" | "finalize"} mode
+ * @param {() => ReturnType<typeof verifyRegistry>} read
+ * @param {(ms: number) => Promise<void>} [pause]
  */
-async function publicRead(ctx, wait) {
-  for (let i = 0; i < (wait ? 40 : 1); i++) {
+export async function publicRead(mode, read, pause = delay) {
+  const verify = mode === "verify";
+  for (let i = 0; i < (verify ? 40 : 4); i++) {
     try {
-      const meta = await registryState(ctx.row, ctx.prior, true);
-      return await verifyRegistry(ctx.row, meta, ctx.sha, ctx.op);
+      return await read();
     } catch (error) {
-      if (!(error instanceof Pending) || !wait) throw error;
-      await delay(25000);
+      if (verify) {
+        if (!(error instanceof Pending)) throw error;
+        await pause(25000);
+      } else {
+        if (!(error instanceof AttestationPending) || i === 3) throw error;
+        await pause(5000);
+      }
     }
   }
   throw Error("registry pending — never retry submit");
@@ -424,8 +433,11 @@ async function publisher(mode) {
     await inspect(ctx);
     return submit(raw, row, env);
   }
-  assert(["verify", "finalize"].includes(mode));
-  const { raw, proof } = await publicRead(ctx, mode === "verify");
+  assert(mode === "verify" || mode === "finalize");
+  const { raw, proof } = await publicRead(mode, async () => {
+    const meta = await registryState(ctx.row, ctx.prior, true);
+    return verifyRegistry(ctx.row, meta, ctx.sha, ctx.op);
+  });
   const verified = digest([binding, env.PROOF, proof, hash(raw)]);
   if (mode === "verify") {
     install(raw, row);
