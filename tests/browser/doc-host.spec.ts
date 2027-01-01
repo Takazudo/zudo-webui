@@ -713,7 +713,11 @@ for (const route of ["native", "swap"]) {
   }
 }
 
-for (const timing of ["DOMContentLoaded", "after pageshow"]) {
+for (const timing of [
+  "DOMContentLoaded",
+  "after pageshow",
+  "after router swap",
+]) {
   for (const moved of [false, true]) {
     test(`clamped layout history restores ${moved ? "reader" : "anchor"} at 20px ${timing}`, async ({
       page,
@@ -739,10 +743,28 @@ for (const timing of ["DOMContentLoaded", "after pageshow"]) {
       await expect
         .poll(() => page.evaluate(() => history.state?.scrollY))
         .toBe(y);
-      await page.goto("/docs/products/");
+      const swap = timing === "after router swap";
+      if (swap) {
+        await page.locator('a[data-nav-category="products"]:visible').click();
+        await expect(page.locator("article h1")).toHaveText("製品別の作例");
+        await page.evaluate(() => {
+          document.documentElement.style.fontSize = "16px";
+          document.addEventListener("zfb:page-load", () => {
+            document.documentElement.dataset.swappedPath = location.pathname;
+          });
+        });
+      } else await page.goto("/docs/products/");
       await page.goBack();
       await expect(page).toHaveURL(url);
-      if (timing === "after pageshow") {
+      if (swap) {
+        // This listener survives a router swap, never a full document load.
+        await expect(page.locator("html")).toHaveAttribute(
+          "data-swapped-path",
+          chapter + "layout/",
+        );
+        await expect(page.locator("html")).toHaveCSS("font-size", "16px");
+      }
+      if (timing !== "DOMContentLoaded") {
         // Let the router commit its truncated 16px scroll before the font grows.
         await expect
           .poll(() => page.evaluate(() => history.state?.scrollY))

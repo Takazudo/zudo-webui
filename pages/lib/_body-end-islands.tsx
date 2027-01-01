@@ -27,7 +27,7 @@ function keepChapterAnchor() {
   }
   let pinned: Element | undefined;
   let pending: Element | undefined;
-  let traversal: string | undefined;
+  let traversal: { url: string; y: number } | undefined;
   let clamped: number | undefined;
   function scrollLimit() {
     const root = document.documentElement;
@@ -126,7 +126,9 @@ function keepChapterAnchor() {
     }
   }
   addEventListener("popstate", (event) => {
-    traversal = event.state !== null ? location.href : undefined;
+    // Capture the destination entry before scrollend records a shorter layout.
+    const y = event.state?.scrollY;
+    traversal = Number.isFinite(y) ? { url: location.href, y } : undefined;
     // ZFB leaves native fragment jumps to the browser (null state). The URL
     // changes before :target and scrollY. Enter on the same link can repeat
     // this scroll without a hashchange. Adopt it on the next frame, leaving
@@ -154,42 +156,40 @@ function keepChapterAnchor() {
       ? history.state?.scrollY
       : undefined;
   const limit = Number.isFinite(saved) ? scrollLimit() : undefined;
-  const initial = new AbortController();
-  if (location.hash && location.pathname.startsWith("/docs/")) {
-    for (const type of ["wheel", "pointerdown", "keydown", "touchstart"]) {
-      addEventListener(type, () => initial.abort(), {
-        capture: true,
-        passive: true,
-        signal: initial.signal,
-      });
-    }
+  function recoverClamp(y: number, limit: number) {
+    if (pending && y > limit && Math.abs(scrollY - limit) <= 1) clamped = y;
+  }
+  let initial = true;
+  function cancelRestore() {
+    initial = false;
+    traversal = undefined;
+    if (pending) release();
+  }
+  for (const type of ["wheel", "pointerdown", "keydown", "touchstart"]) {
+    addEventListener(type, cancelRestore, { capture: true, passive: true });
   }
   addEventListener("pageshow", (event) => {
     // A reload can precede the router's scrollend update. Honor the fragment
     // on explicit reloads, leaving back/forward scroll restoration intact.
-    const untouched = !initial.signal.aborted && location.href === initialUrl;
+    const untouched = initial && location.href === initialUrl;
     const direct =
       untouched &&
       (navigation?.type === "navigate" || navigation?.type === "reload");
-    initial.abort();
+    initial = false;
     remember(
       !event.persisted && direct,
       event.persisted || (untouched && navigation?.type === "back_forward"),
     );
-    if (
-      pending &&
-      untouched &&
-      !event.persisted &&
-      limit !== undefined &&
-      saved > limit &&
-      Math.abs(scrollY - limit) <= 1
-    )
-      clamped = saved;
+    if (untouched && !event.persisted && limit !== undefined)
+      recoverClamp(saved, limit);
   });
   addEventListener("hashchange", () => remember());
   document.addEventListener("zfb:page-load", () => {
-    remember(false, traversal === location.href);
+    const entry = traversal;
     traversal = undefined;
+    if (entry?.url !== location.href) return remember();
+    remember(false, true);
+    if (pending) recoverClamp(entry.y, scrollLimit());
   });
 }
 
