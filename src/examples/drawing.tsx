@@ -126,6 +126,7 @@ export function patterns() {
             <Show when={invalid}>
               {() => (
                 <Notice
+                  announce={id !== "second"}
                   id={errorId}
                   tone="error"
                   data-zui-notice-kind="input-error"

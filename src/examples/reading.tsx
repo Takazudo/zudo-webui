@@ -40,6 +40,7 @@ export function documents() {
     draft.success.value = !fail;
     if (!fail) draft.saved.value = text.value;
   }
+  // Both frames mirror the same state. Only the first owns live announcements.
   return (id: string): Slots => ({
     list: tree.list(
       id,
@@ -83,13 +84,17 @@ export function documents() {
         </div>
         <Show when={computed(() => page().failed.value)}>
           {() => (
-            <Notice tone="error" urgent>
+            <Notice announce={id !== "second"} tone="error" urgent>
               保存に失敗しました。入力を残しています。
             </Notice>
           )}
         </Show>
         <Show when={computed(() => page().success.value)}>
-          {() => <Notice tone="success">このページを保存しました。</Notice>}
+          {() => (
+            <Notice announce={id !== "second"} tone="success">
+              このページを保存しました。
+            </Notice>
+          )}
         </Show>
         <div class="ex-panes">
           <label
@@ -292,7 +297,7 @@ export function journal(revealArticle: () => void) {
             </button>
           ))}
           <p
-            role="status"
+            role={id === "second" ? undefined : "status"}
             hidden={computed(() => matches.some((match) => match.value))}
           >
             {computed(() =>
@@ -307,7 +312,7 @@ export function journal(revealArticle: () => void) {
         <>
           <Show when={computed(() => !!current().feedback.value)}>
             {() => (
-              <Notice tone="info">
+              <Notice announce={id !== "second"} tone="info">
                 {computed(() => current().feedback.value)}
               </Notice>
             )}
@@ -371,6 +376,7 @@ export function journal(revealArticle: () => void) {
                   <Show when={computed(() => current().invalid.value)}>
                     {() => (
                       <Notice
+                        announce={id !== "second"}
                         id={id + "error"}
                         tone="error"
                         urgent

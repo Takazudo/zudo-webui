@@ -577,3 +577,76 @@ test.describe("shared comparison search", () => {
     );
   }
 });
+
+async function mirroredMessage(
+  page: Page,
+  text: string,
+  role: "alert" | "status",
+) {
+  const frames = page.locator(".ex-frame");
+  for (const frame of [frames.first(), frames.last()])
+    await expect(frame.getByText(text, { exact: true })).toBeVisible();
+  await expect(
+    frames.first().getByRole(role).filter({ hasText: text }),
+  ).toHaveCount(1);
+  const live = frames
+    .locator('[role="alert"], [role="status"], [aria-live]')
+    .filter({ hasText: text });
+  expect.soft(await live.count(), text).toBe(1);
+}
+
+test("Doc comparison exposes one live region for a failed save and retry", async ({
+  page,
+}) => {
+  await open(page, "doc");
+  await button(page, "明暗を並べる").click();
+  await page.getByRole("button", { name: "失敗を試す" }).last().press("Enter");
+  await mirroredMessage(
+    page,
+    "保存に失敗しました。入力を残しています。",
+    "alert",
+  );
+  await button(page, "再試行").press("Enter");
+  await mirroredMessage(page, "このページを保存しました。", "status");
+});
+
+test("Team comparison exposes one live region for validation, submission and empty results", async ({
+  page,
+}) => {
+  await open(page, "team");
+  await button(page, "明暗を並べる").click();
+  const add = page.getByRole("button", { name: "追加", exact: true }).last();
+  const fields = page.getByLabel("コメントを書く");
+  await add.press("Enter");
+  await expect(fields.last()).toBeFocused();
+  const message = "コメントを入力してください。";
+  await mirroredMessage(page, message, "alert");
+  for (const field of [fields.first(), fields.last()])
+    await expect(field).toHaveAccessibleDescription(message);
+  await fields.last().fill("録音を聞きました");
+  await add.press("Enter");
+  await mirroredMessage(page, "コメントを追加しました。", "status");
+  await button(page, "記事一覧").click();
+  await page
+    .getByRole("searchbox", { name: "記事を検索" })
+    .last()
+    .fill("該当しない条件");
+  await mirroredMessage(page, "該当する記事がありません。", "status");
+});
+
+test("Pattern comparison exposes one live region and describes both seed inputs", async ({
+  page,
+}) => {
+  await open(page, "pattern");
+  await button(page, "明暗を並べる").click();
+  await button(page, "設定").click();
+  const fields = page.getByLabel("シード");
+  await fields.last().fill("abc");
+  const message =
+    "0〜999999 の整数を入力してください。仮に 0 で表示しています。";
+  await mirroredMessage(page, message, "status");
+  for (const field of [fields.first(), fields.last()])
+    await expect(field).toHaveAccessibleDescription(message);
+  await fields.first().fill("398");
+  await expect(page.getByText(message, { exact: true })).toHaveCount(0);
+});
