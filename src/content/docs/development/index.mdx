@@ -1,0 +1,17 @@
+---
+title: "開発基盤"
+description: "ホストの起動から部品の登録、画面遷移までの道順。"
+sidebar_position: 1
+---
+
+画面の見本を手元で試すには、何を入れればよいでしょうか？
+
+このリポジトリを使うなら、[最初の一画面](../getting-started/index.mdx)の手順で依存を入れます。[mise と pnpm](./toolchain.mdx)で実行環境と依存の版を揃えます。静的な見本に .env は不要です。接続処理を足す段階で[環境変数と dotenvx](./environment.mdx)を確認してください。
+
+## 別の製品で試す
+
+[npm から導入する](../getting-started/index.mdx) 手順で公開版を使えます。手元の変更を試す場合は `@takazudo/zudo-webui` と `@takazudo/create-zudo-webui` をローカルで梱包します。各パッケージの作業ディレクトリで `pnpm pack` を実行し、生成した tgz のパスを使います。前者は既存アプリの依存、後者は新規作成用の CLI です。ホストのルートは private で、配布パッケージとは別です。
+
+## 画面を組み立てる
+
+[ページと操作](./frontend.mdx)で zfb の HTML と zudo-react の操作を分け、zudo-wind の余白を指定します。[部品の登録](./styleguide.mdx)で zudo-sg に見本を追加し、[アイコン一覧](/collections/zudo-icons/)から意味の合う形を選びます。画面をまたぐ場合は[ページ遷移](./page-transitions.mdx)へ進みます。

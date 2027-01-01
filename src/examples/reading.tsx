@@ -7,8 +7,8 @@ import {
 } from "@takazudo/zfb/zudo-react";
 import { Button } from "../../ui/button";
 import { Notice } from "../../ui/notice";
-import { Chart } from "../../ui/motion/chart";
-import { chapters, library, posts } from "./fixtures";
+import { Chart } from "./chart";
+import { documentsById, library, posts } from "./fixtures";
 import { selection, type Slots } from "./shared";
 
 export function documents() {
@@ -16,7 +16,7 @@ export function documents() {
     "3",
     library.map((item) => item.id),
   );
-  const drafts = chapters.map(([title, body]) => {
+  const drafts = documentsById.map(([title, body]) => {
     const source = "# " + title + "\n\n" + body;
     return {
       body: signal(source),
@@ -40,8 +40,15 @@ export function documents() {
     draft.success.value = !fail;
     if (!fail) draft.saved.value = text.value;
   }
+  // Both frames mirror the same state. Only the first owns live announcements.
   return (id: string): Slots => ({
-    list: tree.list(id, library),
+    list: tree.list(
+      id,
+      library.map((section) => ({
+        ...section,
+        href: "#" + id + "/" + section.id,
+      })),
+    ),
     actions: (
       <>
         <span>
@@ -57,10 +64,30 @@ export function documents() {
         </Button>
       </>
     ),
+    feedback: (
+      <>
+        <Show when={computed(() => page().failed.value)}>
+          {() => (
+            <Notice announce={id !== "second"} tone="error" urgent>
+              保存に失敗しました。入力を残しています。
+            </Notice>
+          )}
+        </Show>
+        <Show when={computed(() => page().success.value)}>
+          {() => (
+            <Notice announce={id !== "second"} tone="success">
+              このページを保存しました。
+            </Notice>
+          )}
+        </Show>
+      </>
+    ),
     work: (
       <>
         <div class="ex-bar">
-          <span>{computed(() => chapters[Number(tree.current.value)][0])}</span>
+          <span>
+            {computed(() => documentsById[Number(tree.current.value)][0])}
+          </span>
           <div class="ex-tabs" aria-label="表示方法" role="group">
             {["編集", "分割", "プレビュー"].map((label) => (
               <button
@@ -73,16 +100,6 @@ export function documents() {
             ))}
           </div>
         </div>
-        <Show when={computed(() => page().failed.value)}>
-          {() => (
-            <Notice tone="error" urgent>
-              保存に失敗しました。入力を残しています。
-            </Notice>
-          )}
-        </Show>
-        <Show when={computed(() => page().success.value)}>
-          {() => <Notice tone="success">このページを保存しました。</Notice>}
-        </Show>
         <div class="ex-panes">
           <label
             class="ex-edit"
@@ -186,6 +203,8 @@ function Rack() {
 
 export function journal(revealArticle: () => void) {
   const index = signal(0);
+  const search = signal("");
+  const term = computed(() => search.value.trim().toLowerCase());
   const savedOnly = signal(false);
   const entries = posts.map((post, i) => ({
     post,
@@ -195,24 +214,40 @@ export function journal(revealArticle: () => void) {
       i === 0 ? ["Nao　録音した音も聴きたいです。"] : ([] as string[]),
     ),
     feedback: signal(""),
+    invalid: signal(false),
   }));
+  const matches = entries.map((entry) =>
+    computed(
+      () =>
+        (!savedOnly.value || entry.saved.value) &&
+        entry.post.join(" ").toLowerCase().includes(term.value),
+    ),
+  );
   const current = () => entries[index.value];
   const field = (n: number) => computed(() => current().post[n]);
   const count = computed(
     () => "コメント（" + current().comments.value.length + "）",
   );
-  function add() {
+  function add(id: string, submit: HTMLButtonElement) {
     const entry = current();
     if (!entry.draft.value.trim()) {
-      entry.feedback.value = "コメントを入力してください。";
+      entry.invalid.value = true;
+      entry.feedback.value = "";
+      document.getElementById(id + "comment")?.focus();
       return;
     }
+    entry.invalid.value = false;
     entry.comments.value = [
       ...entry.comments.value,
       "あなた　" + entry.draft.value.trim(),
     ];
     entry.draft.value = "";
     entry.feedback.value = "コメントを追加しました。";
+    // The new paragraph can push the focused button below the reader.
+    requestAnimationFrame(() => {
+      if (document.activeElement === submit)
+        submit.scrollIntoView({ block: "nearest", inline: "nearest" });
+    });
   }
   return (id: string): Slots => {
     function jump(key: string) {
@@ -243,6 +278,10 @@ export function journal(revealArticle: () => void) {
       ),
       list: (
         <>
+          <label>
+            記事を検索
+            <input type="search" modelValue={search} />
+          </label>
           {[false, true].map((filter) => (
             <button
               class="ex-row"
@@ -256,7 +295,7 @@ export function journal(revealArticle: () => void) {
           {entries.map((entry, i) => (
             <button
               class="ex-row"
-              hidden={computed(() => savedOnly.value && !entry.saved.value)}
+              hidden={computed(() => !matches[i].value)}
               aria-current={computed(() => (index.value === i ? "page" : null))}
               on:click={() => {
                 index.value = i;
@@ -267,23 +306,28 @@ export function journal(revealArticle: () => void) {
             </button>
           ))}
           <p
-            hidden={computed(
-              () => !savedOnly.value || entries.some((e) => e.saved.value),
-            )}
+            role={id === "second" ? undefined : "status"}
+            hidden={computed(() => matches.some((match) => match.value))}
           >
-            保存した記事はありません。
+            {computed(() =>
+              term.value
+                ? "該当する記事がありません。"
+                : "保存した記事はありません。",
+            )}
           </p>
         </>
       ),
+      feedback: (
+        <Show when={computed(() => !!current().feedback.value)}>
+          {() => (
+            <Notice announce={id !== "second"} tone="info">
+              {computed(() => current().feedback.value)}
+            </Notice>
+          )}
+        </Show>
+      ),
       work: (
         <>
-          <Show when={computed(() => !!current().feedback.value)}>
-            {() => (
-              <Notice tone="info">
-                {computed(() => current().feedback.value)}
-              </Notice>
-            )}
-          </Show>
           <div class="ex-reader" id={id + "reader"}>
             <article class="zui-prose">
               <div class="ex-kicker">Studio Journal　/　{field(1)}</div>
@@ -316,19 +360,47 @@ export function journal(revealArticle: () => void) {
                 >
                   {(item) => <p>{computed(() => item.value.text)}</p>}
                 </For>
-                <label class="zui-ui">
-                  コメントを書く
-                  <For each={computed(() => [index.value])} by={(i) => i}>
-                    {(i) => (
-                      <textarea
-                        rows={3}
-                        modelValue={entries[i.value].draft}
-                        on:input={() => (current().feedback.value = "")}
-                      />
+                <div class="ex-reply zui-ui" data-density="standard">
+                  <label>
+                    コメントを書く
+                    <For each={computed(() => [index.value])} by={(i) => i}>
+                      {(i) => (
+                        <textarea
+                          id={id + "comment"}
+                          aria-invalid={computed(() =>
+                            String(current().invalid.value),
+                          )}
+                          aria-describedby={computed(() =>
+                            current().invalid.value ? id + "error" : null,
+                          )}
+                          rows={3}
+                          modelValue={entries[i.value].draft}
+                          on:input={(event) => {
+                            current().feedback.value = "";
+                            if (event.currentTarget.value.trim())
+                              current().invalid.value = false;
+                          }}
+                        />
+                      )}
+                    </For>
+                  </label>
+                  <Show when={computed(() => current().invalid.value)}>
+                    {() => (
+                      <Notice
+                        announce={id !== "second"}
+                        id={id + "error"}
+                        tone="error"
+                        urgent
+                        data-zui-notice-kind="input-error"
+                      >
+                        コメントを入力してください。
+                      </Notice>
                     )}
-                  </For>
-                </label>
-                <Button on:click={add}>追加</Button>
+                  </Show>
+                  <Button on:click={(event) => add(id, event.currentTarget)}>
+                    追加
+                  </Button>
+                </div>
               </section>
             </article>
           </div>

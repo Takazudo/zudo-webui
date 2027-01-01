@@ -6,30 +6,57 @@ import { load } from "cheerio";
 import { products } from "../../src/examples/fixtures";
 import { UI_TOKEN_VARIANTS } from "../../src/styleguide/token-manifest";
 
-test("site Tree preserves expansion while filtering and routes from the keyboard", async ({
+test("Tree keeps expansion through filtering and its disclosure at the right edge", async ({
+  page,
+}) => {
+  await page.goto("/components/preview/?slug=tree&variant=Pair");
+  const nav = page.getByRole("navigation", { name: "入門編", exact: true });
+  const query = page.getByRole("searchbox", {
+    name: "入門編を検索",
+    exact: true,
+  });
+  const toggle = nav.getByRole("button", { name: /「実践ガイド」/ });
+  const initial = page.url();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await toggle.press("Enter");
+  await expect(page).toHaveURL(initial);
+  await query.fill("音の輪郭");
+  await expect(nav.getByRole("link", { name: /ADSR/ })).toBeVisible();
+  await query.clear();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  expect(
+    await toggle.evaluate((el) =>
+      Math.abs(
+        el.parentElement!.getBoundingClientRect().right -
+          el.getBoundingClientRect().right,
+      ),
+    ),
+  ).toBeLessThan(1);
+});
+
+test("standard home and component catalog route from the keyboard", async ({
   page,
 }) => {
   await page.goto("/");
-  const nav = page.getByRole("navigation", { name: "リファレンス" });
-  const query = page.getByRole("searchbox", { name: "目次を検索" });
-  const toggle = nav.getByRole("button", { name: /コンポーネント/ });
-  await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  await toggle.press("Enter");
-  await expect(page).toHaveURL(/4398\/$/);
-  await query.fill("組版");
-  await expect(nav.getByRole("link", { name: /領域別/ })).toBeVisible();
-  await query.clear();
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
-  await nav.getByRole("link", { name: "Tree", exact: true }).press("Enter");
+  await expect(page.locator("main h1")).toHaveText("zudo-webui");
+  await expect(page.locator("main .zui-sample")).toHaveCount(0);
+  await page
+    .locator("header[data-header]")
+    .getByRole("link", { name: "コンポーネント", exact: true })
+    .filter({ visible: true })
+    .press("Enter");
+  const query = page.locator(".sg-search-field input");
+  await query.fill("Tree");
+  await page.locator('main a[href="/components/tree"]').press("Enter");
   // The indicator persists on both pages. Wait for the destination itself
   // before asking history to go back, including on a cold browser.
-  await expect(page).toHaveURL(/\/components\/tree\/$/);
+  await expect(page).toHaveURL(/\/components\/tree\/?$/);
   await expect(
     page.frameLocator("iframe").first().locator("html"),
   ).toHaveAttribute("data-sg-preview-hydrated", "1");
   await expect(page.locator(".zui-route-status")).toHaveCount(1);
   await page.goBack();
-  await expect(page).toHaveURL(/4398\/$/);
+  await expect(page).toHaveURL(/\/components\/$/);
   await expect(query).toBeVisible();
   await expect(page.locator(".zui-route-status")).toHaveCount(1);
 });
@@ -104,7 +131,7 @@ test("global search exposes every dashboard token", async ({ page }) => {
   test.setTimeout(90000);
   const names = new Set(UI_TOKEN_VARIANTS.map((row) => row.cssVar));
   expect(names.size).toBeGreaterThan(0);
-  await page.goto("/docs/layout/");
+  await page.goto("/docs/getting-started/layout/");
   const input = page.locator("[data-search-input]:visible");
   const link = page
     .getByRole("dialog")
@@ -126,7 +153,7 @@ test("global search exposes every dashboard token", async ({ page }) => {
 
 for (const key of ["--color-zui-primary", "--size-zui-ui-control"]) {
   test("Enter opens the dashboard for " + key, async ({ page }) => {
-    await page.goto("/docs/layout/");
+    await page.goto("/docs/getting-started/layout/");
     await page.getByRole("button", { name: "検索", exact: true }).click();
     const input = page.locator("[data-search-input]:visible");
     await input.fill(key);
@@ -177,6 +204,28 @@ test("scoped CLI rows agree with the dashboard, preview and frame write policy",
   const frame = page.frameLocator("iframe").first();
   const root = frame.locator("html");
   await expect(root).toHaveAttribute("data-sg-preview-hydrated", "1");
+  // A same-origin sibling has the wrong source even for writable keys.
+  await page
+    .locator("iframe")
+    .first()
+    .evaluate(async (el) => {
+      const sibling = document.createElement("iframe");
+      document.body.append(sibling);
+      const target = (el as HTMLIFrameElement).contentWindow!;
+      await new Promise<void>((resolve) => {
+        target.addEventListener("message", function received(event) {
+          if (event.source !== sibling.contentWindow) return;
+          target.removeEventListener("message", received);
+          resolve();
+        });
+        const script = document.createElement("script");
+        script.textContent =
+          'parent.document.querySelector("iframe").contentWindow.postMessage({source:"zudo-sg-token-tweak-bridge",type:"apply-css-vars",vars:[["--spacing-zui-ui-compact-inset","8rem"]]},parent.location.origin)';
+        sibling.contentDocument!.body.append(script);
+      });
+      sibling.remove();
+    });
+  await expect(root).toHaveCSS("--spacing-zui-ui-compact-inset", /^0?\.75rem$/);
   await page
     .locator("iframe")
     .first()
@@ -188,6 +237,7 @@ test("scoped CLI rows agree with the dashboard, preview and frame write policy",
           vars: [
             [key, "10rem"],
             ["--color-zui-primary", "red"],
+            ["--spacing-zui-ui-compact-inset", "2rem"],
           ],
         },
         location.origin,
@@ -195,9 +245,17 @@ test("scoped CLI rows agree with the dashboard, preview and frame write policy",
     }, key);
   await expect
     .poll(() =>
-      root.evaluate((el) => el.style.getPropertyValue("--color-zui-primary")),
+      root.evaluate((el) =>
+        el.style.getPropertyValue("--spacing-zui-ui-compact-inset"),
+      ),
     )
-    .toBe("red");
+    .toBe("2rem");
+  expect(
+    await root.evaluate((el) =>
+      el.style.getPropertyValue("--color-zui-primary"),
+    ),
+  ).toBe("");
+  await expect(frame.locator(".zui-sample")).toHaveCSS("padding", "32px");
   expect(
     await root.evaluate((el, key) => el.style.getPropertyValue(key), key),
   ).toBe("");
@@ -219,12 +277,12 @@ test("scoped CLI rows agree with the dashboard, preview and frame write policy",
 test("published setup installs both consumers from a clean directory before e2e", async ({
   page,
 }, testInfo) => {
-  await page.goto("/docs/toolchain/");
+  await page.goto("/docs/development/toolchain/");
   const commands = (await page.locator("article pre").allTextContents())
     .join("\n")
     .split("\n");
   const root = commands.indexOf("mise exec -- pnpm install --frozen-lockfile");
-  const args = ["install", "--dir", "tests/consumers", "--frozen-lockfile"];
+  const args = ["--dir", "tests/consumers", "install", "--frozen-lockfile"];
   expect(root).toBeGreaterThanOrEqual(0);
   expect(commands[root + 1]).toBe("mise exec -- pnpm " + args.join(" "));
   expect(commands.indexOf("mise exec -- pnpm test:e2e")).toBeGreaterThan(
@@ -353,4 +411,54 @@ test("catalog filters fit at a 195 CSS pixel viewport", async ({ page }) => {
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(195);
   }
+});
+
+test("static bookmarks preserve search and fragment without an extra history entry", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.goto("/docs/layout/?ref=bookmark#tree");
+  await expect(page).toHaveURL(
+    "/docs/getting-started/layout/?ref=bookmark#tree",
+  );
+  await expect(page.locator("#tree")).toBeInViewport();
+  await page.goBack();
+  await expect(page).toHaveURL("/");
+  await page.goto("/examples/");
+  await expect(page).toHaveURL("/docs/products/");
+  for (const id of Object.keys(products))
+    await expect(
+      page.locator('article a[href="/examples/' + id + '/"]'),
+    ).toBeVisible();
+});
+
+test("edits survive navigation from the dashboard via the catalog into a preview", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/tokens/");
+  await page.getByRole("button", { name: /^Preview tokens/ }).click();
+  await page.getByRole("tab", { name: /Spacing/ }).click();
+  const input = page.getByLabel("--spacing-zui-ui-compact-inset value");
+  await input.fill("2");
+  await input.press("Enter");
+  await expect(
+    page.locator(
+      '[data-css-var="--spacing-zui-ui-compact-inset"] .tokenpanel-preview-glyph',
+    ),
+  ).toHaveAttribute("title", "32px");
+  await page.getByRole("button", { name: "Close panel" }).click();
+  await page
+    .locator("header[data-header]")
+    .getByRole("link", { name: "コンポーネント", exact: true })
+    .filter({ visible: true })
+    .press("Enter");
+  await page.locator('main a[href="/components/density"]').press("Enter");
+  const frame = page.frameLocator("iframe").first();
+  await expect(frame.locator(".zui-sample")).toHaveCSS("padding", "32px");
+  await expect(frame.locator(".zui-prose")).toHaveCSS("padding", "16px");
+  await expect(page.locator("html")).toHaveCSS(
+    "--spacing-zui-ui-compact-inset",
+    /^0?\.75rem$/,
+  );
 });

@@ -14,7 +14,7 @@ const factories = {
 };
 
 export default function Examples({ product }: { product: Product }) {
-  const [title, , left, center, story] = products[product];
+  const [title, , left, center, story, repository] = products[product];
   const twin = signal(false);
   const density = signal("compact");
   const prose = signal("100");
@@ -47,8 +47,8 @@ export default function Examples({ product }: { product: Product }) {
         aria-label={computed(() =>
           twin.value
             ? mode === "light"
-              ? "ライトの作例"
-              : "ダークの作例"
+              ? title + "（ライト）"
+              : title + "（ダーク）"
             : title,
         )}
         ref={root}
@@ -74,6 +74,7 @@ export default function Examples({ product }: { product: Product }) {
           </span>
           <div class="ex-actions">{slots.actions}</div>
         </header>
+        {slots.feedback}
         <nav class="ex-tabs" aria-label="パネル">
           {labels.map(([key, label]) => (
             <button
@@ -115,7 +116,7 @@ export default function Examples({ product }: { product: Product }) {
   return (
     <main data-ready={ready} class="ex-main">
       <nav class="ex-bar" aria-label="作例の設定" data-density="compact">
-        <a href="/examples/">← 作例一覧</a>
+        <a href="/docs/products/">← 製品別の作例</a>
         <h1>zudo-webui</h1>
         <div class="ex-actions">
           <label>
@@ -164,7 +165,7 @@ export default function Examples({ product }: { product: Product }) {
         {frame("second", "dark")}
       </div>
       <footer class="ex-bar" data-density="compact">
-        <span>この画面内だけに保存されます。</span>
+        <span>サンプルデータです。変更はこの画面内だけに保存されます。</span>
         {[
           story,
           ...(product === "plan" ? ["tree"] : []),
@@ -172,7 +173,8 @@ export default function Examples({ product }: { product: Product }) {
         ].map((s) => (
           <a href={"/components/" + s + "/"}>{s + " の実例"}</a>
         ))}
-        <a href="/recipes/">ページ遷移のレシピ</a>
+        <a href="/docs/products/">適用手順</a>
+        <a href={repository}>{title} の実装（GitHub）</a>
       </footer>
     </main>
   );

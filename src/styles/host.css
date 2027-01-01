@@ -1,127 +1,3 @@
-.zui-recipe {
-  background: var(--color-zui-bg);
-  min-height: 100dvh;
-}
-.zui-recipe > header {
-  background: var(--color-zui-panel);
-  border-bottom: 1px solid var(--color-zui-border);
-}
-.zui-recipe > header nav,
-.zui-recipe > section,
-.zui-recipe > main {
-  width: min(100% - 2.4rem, 43rem);
-  margin-inline: auto;
-}
-.zui-recipe > header nav {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-zui-ui-inset);
-  flex-wrap: wrap;
-  padding-block: 0.72rem;
-}
-.zui-recipe > header a {
-  font: 400 1.23rem var(--font-zui-display);
-  color: inherit;
-  text-decoration: none;
-  display: flex;
-  align-items: center;
-  min-height: var(--size-zui-ui-touch);
-}
-.zui-recipe > header button {
-  margin-left: auto;
-}
-.zui-recipe > section {
-  padding-block: 1.7rem;
-  border-bottom: 1px solid var(--color-zui-border);
-}
-.zui-recipe > section strong {
-  font: 400 1.6rem var(--font-zui-display);
-}
-.zui-recipe > section span,
-.zui-recipe small {
-  font-size: var(--text-zui-ui-small);
-  color: var(--color-zui-muted);
-}
-.zui-recipe > section p {
-  color: var(--color-zui-muted);
-  margin: 0.42rem 0 1rem;
-}
-.zui-recipe > main {
-  padding: 1.85rem 0 3.4rem;
-}
-.zui-recipe > main:focus {
-  outline: 0;
-}
-.zui-recipe > main h1 {
-  font: 400 clamp(1.65rem, 4vw, 2.25rem)/1.4 var(--font-zui-display);
-  margin-top: 0.45rem;
-}
-.zui-recipe > main > div:first-child {
-  color: var(--color-zui-link);
-  font-size: 0.94rem;
-}
-.zui-envelope {
-  background: var(--color-zui-panel);
-  padding: 1rem 1.28rem 1.25rem;
-  margin: 1.25rem 0;
-  border: 1px solid var(--color-zui-border);
-}
-.zui-envelope svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  max-height: 16rem;
-}
-.zui-envelope path {
-  fill: none;
-  stroke-linecap: round;
-  stroke-width: 2.5;
-  stroke: var(--color-zui-muted);
-}
-.zui-envelope .zui-grid {
-  stroke: var(--color-zui-field-border);
-  stroke-width: 0.85;
-  stroke-dasharray: 3 5;
-}
-.zui-envelope[data-current="attack"] [data-stage="attack"],
-.zui-envelope[data-current="decay"] [data-stage="decay"],
-.zui-envelope[data-current="release"] [data-stage="release"] {
-  stroke: var(--color-zui-link);
-  stroke-width: 5;
-}
-.zui-envelope text {
-  font: 400 0.9375rem var(--font-zui-display);
-  fill: var(--color-zui-muted);
-}
-.zui-recipe output {
-  display: block;
-  font: 400 var(--text-zui-prose-body)/var(--leading-zui-prose-body)
-    var(--font-zui-sans);
-}
-.zui-recipe small {
-  display: block;
-  margin-top: 1.3rem;
-}
-.zui-recipe #route-status:not([hidden]) {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--spacing-zui-ui-group);
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  background: color-mix(in srgb, var(--color-zui-bg) 88%, transparent);
-  color: var(--color-zui-fg);
-}
-@media (max-width: 37rem), (max-height: 25rem) {
-  .zui-recipe .zui-dialog-body small,
-  .zui-recipe > header nav > span {
-    display: none;
-  }
-  .zui-recipe .zui-envelope {
-    padding: 0.75rem;
-  }
-}
 html:root {
   font-size: 100%;
 }
@@ -155,36 +31,6 @@ html:root {
   --sg-accent: var(--color-zui-primary);
   --sg-on-accent: var(--color-zui-on-primary);
 }
-.zui-home {
-  background: var(--color-zui-bg);
-  min-height: 100dvh;
-}
-.zui-home header,
-.zui-brand {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--spacing-zui-ui-group);
-}
-.zui-home header {
-  padding: 0.75rem 4%;
-  justify-content: space-between;
-  background: var(--color-zui-panel);
-  border-bottom: 1px solid var(--color-zui-border);
-}
-.zui-brand {
-  font: 400 1.5rem/1.4 var(--font-zui-display);
-  color: var(--color-zui-primary);
-}
-.zui-home main {
-  width: min(92%, 64rem);
-  margin-inline: auto;
-  padding-block: 3rem;
-}
-.zui-home h1 {
-  font: 400 clamp(1.65rem, 3.25vw, 2.25rem)/1.45 var(--font-zui-display);
-  margin-block-end: 0.5em;
-}
 :root:not(:has([data-sg-engine-route])) article.zd-content {
   font: 400 var(--text-zui-prose-body)/var(--leading-zui-prose-body)
     var(--font-zui-sans);
@@ -199,79 +45,6 @@ html:root {
   font: inherit;
   margin-block: var(--spacing-zui-prose-paragraph) 0;
 }
-.zui-home header button {
-  min-inline-size: max(var(--size-zui-ui-control), var(--size-zui-ui-touch));
-  min-block-size: max(var(--size-zui-ui-control), var(--size-zui-ui-touch));
-  color: var(--color-zui-fg);
-}
-.zui-home .zui-demo {
-  border: 1px solid var(--color-zui-border);
-  min-width: 0;
-}
-.zui-home .zui-demo > div > h2 {
-  font: 400 1.125rem/1.5 var(--font-zui-sans);
-}
-.zui-demo > div {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.75rem 1rem;
-  justify-content: space-between;
-  border-bottom: 1px solid var(--color-zui-border);
-}
-.zui-demo label {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4em;
-  min-height: max(var(--size-zui-ui-touch), var(--size-zui-ui-control));
-}
-.zui-demo input {
-  appearance: none;
-  border: 1px solid var(--color-zui-field-border);
-  border-radius: 50%;
-  background: var(--color-zui-bg);
-  flex: none;
-  width: 1.1em;
-  height: 1.1em;
-}
-.zui-demo input:checked {
-  background: radial-gradient(
-    circle,
-    var(--color-zui-primary) 47%,
-    var(--color-zui-bg) 49%
-  );
-}
-@media (forced-colors: active) {
-  .zui-demo input {
-    appearance: auto;
-  }
-}
-.zui-demo fieldset {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  min-width: 0;
-}
-.zui-index {
-  margin-block: 1.5rem;
-  background: var(--color-zui-panel);
-  padding-block: var(--spacing-zui-ui-group);
-}
-.zui-index label:not([hidden]) {
-  display: grid;
-  margin: 0 var(--spacing-zui-ui-inset) var(--spacing-zui-ui-group);
-  gap: var(--spacing-zui-ui-item);
-}
-.zui-index input {
-  min-width: 0;
-  padding-inline: 0.5em;
-  background: var(--color-zui-bg);
-  color: inherit;
-  min-block-size: max(var(--size-zui-ui-control), var(--size-zui-ui-touch));
-  border: 1px solid var(--color-zui-field-border);
-  border-radius: 0;
-}
 .zui-route-status {
   position: fixed;
   inset-block-end: 1rem;
@@ -282,30 +55,6 @@ html:root {
   z-index: 100;
   pointer-events: none;
 }
-.zui-home main {
-  display: grid;
-  gap: 2rem;
-}
-.zui-home main > div {
-  min-width: 0;
-}
-.zui-caption {
-  color: var(--color-zui-muted);
-  margin-block: 0.9rem;
-  line-height: 1.75;
-}
-@media (min-width: 55em) {
-  .zui-home main {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-    padding-block: 5rem;
-  }
-}
-@media (min-width: 67em) {
-  .zui-home main {
-    gap: 4rem;
-  }
-}
-
 /* Keep package chrome separate from rendered examples and iframe content. */
 :root:not([data-sg-preview-doc])
   :is(
@@ -380,6 +129,8 @@ html:root {
 .zd-not-found a.bg-accent {
   color: var(--color-zui-on-primary);
 }
+/* Both initial code views use the selection surface before the editor mounts. */
+.sg-code-panel pre.bg-sg-surface-2.text-sg-muted,
 .sg-workbench-toolbar .bg-sg-surface-2 button.text-sg-muted:enabled {
   color: var(--color-zui-on-selection);
 }
@@ -408,4 +159,9 @@ html:root {
 /* SG's preferred width must still fit inside a zoomed catalog column. */
 :root .sg-search-field {
   min-inline-size: min(100%, 14rem);
+}
+
+article.zd-content :is(td, th, p, li) code {
+  overflow-wrap: anywhere;
+  white-space: normal;
 }

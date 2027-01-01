@@ -48,6 +48,7 @@ jobs:
           pnpm test
           pnpm build
           pnpm check:links
+          node scripts/check-assets.mjs
           ZUI_TEST_DIST_CSS=1 pnpm exec vitest run tests/token-compat.test.ts
           node tools/deploy/cf-site.mjs deploy ./dist --dry-run --no-provision
       - name: Release contracts

@@ -32,7 +32,8 @@ export function patterns() {
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 3000);
   }
-  return (): Slots => {
+  return (id: string): Slots => {
+    const errorId = id + "-seed-error";
     const range = { current: null as HTMLInputElement | null };
     getScope().effect(() => {
       const count = rows.value;
@@ -116,12 +117,20 @@ export function patterns() {
                 type="text"
                 inputmode="numeric"
                 aria-invalid={computed(() => String(invalid.value))}
+                aria-describedby={computed(() =>
+                  invalid.value ? errorId : null,
+                )}
                 modelValue={seed}
               />
             </label>
             <Show when={invalid}>
               {() => (
-                <Notice tone="error">
+                <Notice
+                  announce={id !== "second"}
+                  id={errorId}
+                  tone="error"
+                  data-zui-notice-kind="input-error"
+                >
                   0〜999999 の整数を入力してください。仮に 0 で表示しています。
                 </Notice>
               )}

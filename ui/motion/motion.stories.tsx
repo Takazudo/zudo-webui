@@ -2,20 +2,20 @@ import type { Story, StoryMeta } from "@takazudo/zudo-sg/stories";
 export default {
   title: "Motion",
   category: "操作",
-  description: "実際のページを移動して読み込み表示と図解の履歴を試します。",
+  description: "ZFB の公式サンプルで本文の遷移を確認します。",
   usage: '<ClientRouter fallback="swap" />',
 } satisfies StoryMeta;
 export const Navigation: Story = {
-  name: "ページ遷移と図解",
+  name: "ページ遷移",
   render: () => (
     <a
       class="zui-button"
       data-zfb-reload=""
       target="_blank"
       rel="noopener"
-      href="/recipes/"
+      href="https://zfb-example-page-transition.zudolab.dev/"
     >
-      ページ遷移を試す（新しいタブ）
+      公式デモを開く（新しいタブ）
     </a>
   ),
 };

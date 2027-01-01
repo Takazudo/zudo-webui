@@ -10,7 +10,7 @@
 
 ## 画面遷移
 
-`/recipes/` と `/recipes/release/` を参照してください。ホストの ClientRouter は各文書に1つだけ置き、fallback を swap にします。永続化した Island 内で次のように登録します。
+[公式サンプル](https://github.com/Takazudo/zfb-example-page-transition) を参照してください。ホストの ClientRouter は各文書に1つだけ置き、fallback を swap にします。永続化した Island 内で次のように登録します。
 
 ```ts
 import { getScope } from "@takazudo/zfb/zudo-react";
@@ -22,6 +22,6 @@ getScope().onActivate(() =>
 );
 ```
 
-indicator は最初に hidden を付けた status 領域です。登録関数が返す解除処理を島の終了時に実行します。prepare と afterSwap は任意です。例の通信エラー表示は2つの静的記事だけに適用します。
+indicator は最初に hidden を付けた status 領域です。登録関数が返す解除処理を島の終了時に実行します。prepare と afterSwap は任意です。
 
 共通部分が同じ場合だけ body の data-motion-shell に同じ版を指定します。版、言語、書字方向、body のクラス、タイトル以外の head が一致し、直下の main が静的なときだけ本文を交換します。共通部分を変更したら版を上げてください。その他はルーター標準の交換に任せます。

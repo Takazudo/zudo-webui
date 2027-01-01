@@ -4,32 +4,36 @@ import type { TreeNode } from "../../ui/tree";
 
 export const products = {
   doc: [
-    "Doc Cloud",
+    "zudo-doc-cloud",
     "音作りの手引きを編集し、保存を試す",
     "ページ",
     "本文",
     "tree",
+    "https://github.com/zudolab/zudo-doc-cloud",
   ],
   team: [
-    "Team Posts",
+    "zudo-team-posts",
     "スタジオの記事を読み、コメントを残す",
     "記事一覧",
     "記事",
     "notice",
+    "https://github.com/Takazudo/zudo-team-posts",
   ],
   pattern: [
-    "Pattern Gen",
+    "zudo-pgen",
     "図柄と色を選んで SVG を作る",
     "図柄",
     "作品",
     "button",
+    "https://github.com/zudolab/zudo-pattern-gen",
   ],
   plan: [
-    "Website Planner",
+    "zudo-website-planner",
     "楽器店のサイトマップをたどる",
     "ページ",
     "地図",
     "dialog",
+    "https://github.com/Takazudo/zudo-website-planner",
   ],
 } as const;
 export type Product = keyof typeof products;
@@ -61,12 +65,20 @@ export const chapters = [
     "音が小さいときは、出力の手前から順番に接続を点検しましょう。",
   ],
 ];
-export const library: TreeNode[] = [
-  "はじめに",
-  "音作りの基本",
-  "実践ガイド",
-].map((label, i) => ({
-  id: "group" + i,
+const sections = ["はじめに", "音作りの基本", "実践ガイド"];
+export const documentsById = [
+  ...chapters,
+  ...sections.map((title, i) => [
+    title,
+    [
+      "最初の音を出す前に、出力を小さくして鍵盤をつなぎます。",
+      "波形を選び、音色を削り、時間による変化を加えます。",
+      "ここまでに作った音を短いフレーズで試しましょう。",
+    ][i],
+  ]),
+];
+export const library: TreeNode[] = sections.map((label, i) => ({
+  id: String(chapters.length + i),
   label,
   icon: folder,
   children: [[0], [1, 2, 3, 4], [5, 6]][i].map((n) => ({
@@ -85,9 +97,9 @@ export const posts = [
     "限られた幅に何を並べるか。最初の一台は、片手で音の表情を変えられる楽器にしたいと思いました。",
     "まずは音の入口と出口だけをつなぎ、間に必要な機能を足していきます。",
     "音の通り道",
-    "発振器からフィルターへ。音量を決める回路の直前で、明るさを調整します。",
+    "発振器からフィルターへ。音量を決める回路の直前で、明るさを調整します。低い音を一つ伸ばしながら、フィルターを少しずつ閉じてみてください。ざらついた響きが丸くなるところで手を止め、次に鍵盤を短く弾きます。同じ設定でも音の長さによって輪郭の感じ方が変わります。",
     "指が届く余白",
-    "よく回すつまみを端に置くと、ケーブルを避けずに演奏できます。",
+    "よく回すつまみを端に置くと、ケーブルを避けずに演奏できます。ところが、録音を始めてから右手で鍵盤を弾くと、左手が届きませんでした。そこでフィルターを左に寄せて、ケースの手前から奥へ順番にケーブルを通しました。最後に目を閉じて演奏し、指先だけで目的のつまみを見つけられるか確かめました。",
   ],
   [
     "書くときと読むときの余白",

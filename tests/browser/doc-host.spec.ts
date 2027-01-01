@@ -418,3 +418,368 @@ for (const repeat of [false, true]) {
     await expect(page.locator("#tree")).not.toBeInViewport();
   });
 }
+
+test("density frame keeps control sizes when prose grows and follows system colors", async ({
+  page,
+}) => {
+  await page.setViewportSize(desktop);
+  await page.goto("/components/density/");
+  const frame = page.frameLocator("iframe").first();
+  const html = frame.locator("html");
+  await expect(html).toHaveAttribute("data-sg-preview-hydrated", "1");
+  for (const colorScheme of ["dark", "light"] as const) {
+    await page.emulateMedia({ colorScheme });
+    await expect(html).toHaveAttribute("data-theme", colorScheme);
+    for (const root of [16, 20, 24]) {
+      await html.evaluate((el, px) => (el.style.fontSize = px + "px"), root);
+      const prose = frame.locator(".zui-prose");
+      const buttons = frame.locator(".zui-action");
+      for (const scale of [1, 1.5]) {
+        await prose.evaluate(
+          (el, scale) =>
+            (el.style.fontSize = scale === 1 ? "" : 1.0625 * scale + "rem"),
+          scale,
+        );
+        await expect(prose).toHaveCSS(
+          "font-size",
+          1.0625 * scale * root + "px",
+        );
+        await expect(buttons.first()).toHaveCSS(
+          "min-height",
+          1.75 * root + "px",
+        );
+        await expect(buttons.last()).toHaveCSS(
+          "min-height",
+          2.25 * root + "px",
+        );
+      }
+    }
+  }
+});
+
+test("a direct tablet fragment survives reflow before pageshow", async ({
+  page,
+}) => {
+  await page.setViewportSize(tablet);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.addInitScript(() => {
+    document.addEventListener("DOMContentLoaded", () => {
+      document.documentElement.style.fontSize = "20px";
+    });
+    // Simulate the content above the article shrinking between native
+    // fragment placement and the host's first chance to adopt the target.
+    addEventListener("load", () => {
+      const article =
+        document.querySelector<HTMLElement>("article.zd-content")!;
+      const target = article.querySelector<HTMLElement>("#tree")!;
+      // Establish the pre-reflow layout before invalidating the margin.
+      const top = target.getBoundingClientRect().top;
+      article.style.marginTop = "-64px";
+      article.dataset.initialShift = String(
+        top - target.getBoundingClientRect().top,
+      );
+    });
+  });
+  for (const query of ["", "?long"]) {
+    await page.setViewportSize(tablet);
+    await page.goto(chapter + query + "#tree");
+    await expect(page.locator("article.zd-content")).toHaveAttribute(
+      "data-initial-shift",
+      "64",
+    );
+    await expectAligned(page);
+    await page.setViewportSize(desktop);
+    await expectAligned(page);
+  }
+});
+
+async function readPastHeading(page: Page) {
+  const y = await page.evaluate(() => scrollY + 8);
+  await page.mouse.move(550, 350);
+  await page.mouse.wheel(0, 8);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(y);
+  return y;
+}
+
+async function expectReadingPosition(page: Page, y: number) {
+  await expectHeading(page);
+  expect(await page.evaluate(() => scrollY)).toBe(y);
+  await expect(page.locator("html")).not.toHaveAttribute(
+    "data-zui-chapter-pinned",
+  );
+}
+
+test("a near heading wheel scroll before pageshow survives page load", async ({
+  page,
+}) => {
+  await page.setViewportSize(tablet);
+  // Keep load pending while Chromium places the fragment and accepts input.
+  let resume!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    resume = resolve;
+  });
+  await page.route("**/pending.png", async (route) => {
+    await pending;
+    await route.abort();
+  });
+  await page.addInitScript(() => {
+    document.addEventListener("DOMContentLoaded", () => {
+      const image = new Image();
+      image.hidden = true;
+      image.src = "/pending.png";
+      document.body.append(image);
+    });
+  });
+  await page.goto(chapter + "#tree", { waitUntil: "domcontentloaded" });
+  let y: number;
+  try {
+    await expectAligned(page);
+    y = await readPastHeading(page);
+    expect(await page.evaluate(() => document.readyState)).toBe("interactive");
+  } finally {
+    resume();
+  }
+  await page.waitForLoadState("load");
+  await expectReadingPosition(page, y);
+});
+
+test("history restores a near heading wheel scroll without re-pinning", async ({
+  page,
+}) => {
+  await page.setViewportSize(tablet);
+  await page.goto(chapter + "?long#tree");
+  await expectAligned(page);
+  const y = await readPastHeading(page);
+  await expect.poll(() => page.evaluate(() => history.state?.scrollY)).toBe(y);
+  await page.goto("/404.html");
+  await page.goBack();
+  await expect(page).toHaveURL(/\?long#tree$/);
+  await expectReadingPosition(page, y);
+});
+
+for (const moved of [false, true]) {
+  test(
+    "product navigation restores the " +
+      (moved ? "reader position" : "chapter anchor") +
+      " across resize",
+    async ({ page }) => {
+      // Exercise the real article and header through the router's document swap.
+      await page.unroute("**" + chapter + "*");
+      await page.setViewportSize(tablet);
+      await page.emulateMedia({ colorScheme: "dark" });
+      await page.addInitScript(() => {
+        document.addEventListener("DOMContentLoaded", () => {
+          document.documentElement.style.fontSize = "20px";
+        });
+      });
+      const url = chapter + "layout/#tree";
+      await page.goto(url);
+      await expectAligned(page);
+      const y = moved
+        ? await readPastHeading(page)
+        : await page.evaluate(() => scrollY);
+      await expect
+        .poll(() => page.evaluate(() => history.state?.scrollY))
+        .toBe(y);
+      await page.locator('a[data-nav-category="products"]:visible').click();
+      await expect(page).toHaveURL(/\/docs\/products\/$/);
+      // A URL change alone doesn't establish that the new article is ready.
+      await expect(page.locator("article h1")).toHaveText("製品別の作例");
+      await page.goBack();
+      await expect(page).toHaveURL(url);
+      const heading = page.locator("article h2#tree");
+      await expect(heading).toBeVisible();
+      if (moved) await expectReadingPosition(page, y);
+      else {
+        await expectAligned(page);
+        await expect(page.locator("html")).toHaveAttribute(
+          "data-zui-chapter-pinned",
+        );
+      }
+      // Motion focuses the replacement heading on a client swap. Native
+      // history can instead restore :target and leave focus on the body.
+      const focus = await heading.evaluate((el) => ({
+        active: document.activeElement === el,
+        native:
+          el.matches(":target") && document.activeElement === document.body,
+      }));
+      expect(focus.active || focus.native).toBe(true);
+      for (const size of [desktop, mobile]) {
+        await page.setViewportSize(size);
+        if (!moved) {
+          await expectAligned(page);
+        } else {
+          await page.evaluate(
+            () =>
+              new Promise((resolve) =>
+                requestAnimationFrame(() => requestAnimationFrame(resolve)),
+              ),
+          );
+          await expect(page.locator("html")).not.toHaveAttribute(
+            "data-zui-chapter-pinned",
+          );
+          const distance = await page
+            .locator("#tree")
+            .evaluate((el) =>
+              Math.abs(
+                el.getBoundingClientRect().top -
+                  parseFloat(getComputedStyle(el).scrollMarginTop),
+              ),
+            );
+          expect(distance).toBeGreaterThan(1);
+        }
+      }
+      if (focus.active && !moved) {
+        await page.keyboard.press("Tab");
+        await expect(heading.locator('a[href="#tree"]')).toBeFocused();
+        await expectAligned(page);
+      }
+    },
+  );
+}
+
+for (const route of ["native", "swap"]) {
+  for (const moved of [false, true]) {
+    test(`delayed font size after ${route} history preserves ${moved ? "reading position" : "anchor"}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(tablet);
+      // Disable browser scroll anchoring to isolate the restored history offset.
+      await page.addInitScript(() => {
+        document.addEventListener("DOMContentLoaded", () => {
+          const root = document.documentElement;
+          root.style.overflowAnchor = "none";
+          const [navigation] = performance.getEntriesByType(
+            "navigation",
+          ) as PerformanceNavigationTiming[];
+          if (navigation.type === "navigate") root.style.fontSize = "20px";
+        });
+        document.addEventListener("zfb:page-load", () => {
+          document.documentElement.style.overflowAnchor = "none";
+          document.documentElement.dataset.loadedPath = location.pathname;
+        });
+      });
+      const url = chapter + "#tree";
+      const html = page.locator("html");
+      await page.goto(url);
+      await expectAligned(page);
+      const y = moved
+        ? await readPastHeading(page)
+        : await page.evaluate(() => scrollY);
+      await expect
+        .poll(() => page.evaluate(() => history.state?.scrollY))
+        .toBe(y);
+      if (route === "native") await page.goto("/404.html");
+      else {
+        await page.locator('a[data-nav-category="products"]:visible').click();
+        await expect(html).toHaveAttribute(
+          "data-loaded-path",
+          "/docs/products/",
+        );
+        await html.evaluate((el) => (el.style.fontSize = "16px"));
+      }
+      await page.goBack();
+      await expect(page).toHaveURL(url);
+      await expect(html).toHaveAttribute("data-loaded-path", chapter);
+      const navigation = await page.evaluate(() => {
+        const [entry] = performance.getEntriesByType(
+          "navigation",
+        ) as PerformanceNavigationTiming[];
+        return entry.type;
+      });
+      expect(navigation).toBe(route === "native" ? "back_forward" : "navigate");
+      await expect(html).toHaveCSS("font-size", "16px");
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        await new Promise(requestAnimationFrame);
+      });
+      expect(await page.evaluate(() => scrollY)).toBe(y);
+      await expect(html).not.toHaveAttribute("data-zui-chapter-pinned");
+      await html.evaluate((el) => (el.style.fontSize = "20px"));
+      if (moved) await expectReadingPosition(page, y);
+      else await expectAligned(page);
+      await page.setViewportSize(desktop);
+      if (moved) {
+        await page.evaluate(
+          () =>
+            new Promise((resolve) =>
+              requestAnimationFrame(() => requestAnimationFrame(resolve)),
+            ),
+        );
+        expect(await page.evaluate(() => scrollY)).toBe(y);
+        await expect(html).not.toHaveAttribute("data-zui-chapter-pinned");
+      } else await expectAligned(page);
+    });
+  }
+}
+
+for (const timing of [
+  "DOMContentLoaded",
+  "after pageshow",
+  "after router swap",
+]) {
+  for (const moved of [false, true]) {
+    test(`clamped layout history restores ${moved ? "reader" : "anchor"} at 20px ${timing}`, async ({
+      page,
+    }) => {
+      await page.unroute("**" + chapter + "*");
+      await page.setViewportSize(tablet);
+      await page.emulateMedia({ colorScheme: "dark" });
+      await page.addInitScript((early) => {
+        document.addEventListener("DOMContentLoaded", () => {
+          const [navigation] = performance.getEntriesByType(
+            "navigation",
+          ) as PerformanceNavigationTiming[];
+          if (early || navigation.type === "navigate")
+            document.documentElement.style.fontSize = "20px";
+        });
+      }, timing === "DOMContentLoaded");
+      const url = chapter + "layout/#tree";
+      await page.goto(url);
+      await expectAligned(page);
+      const y = moved
+        ? await readPastHeading(page)
+        : await page.evaluate(() => scrollY);
+      await expect
+        .poll(() => page.evaluate(() => history.state?.scrollY))
+        .toBe(y);
+      const swap = timing === "after router swap";
+      if (swap) {
+        await page.locator('a[data-nav-category="products"]:visible').click();
+        await expect(page.locator("article h1")).toHaveText("製品別の作例");
+        await page.evaluate(() => {
+          document.documentElement.style.fontSize = "16px";
+          document.addEventListener("zfb:page-load", () => {
+            document.documentElement.dataset.swappedPath = location.pathname;
+          });
+        });
+      } else await page.goto("/docs/products/");
+      await page.goBack();
+      await expect(page).toHaveURL(url);
+      if (swap) {
+        // This listener survives a router swap, never a full document load.
+        await expect(page.locator("html")).toHaveAttribute(
+          "data-swapped-path",
+          chapter + "layout/",
+        );
+        await expect(page.locator("html")).toHaveCSS("font-size", "16px");
+      }
+      if (timing !== "DOMContentLoaded") {
+        // Let the router commit its truncated 16px scroll before the font grows.
+        await expect
+          .poll(() => page.evaluate(() => history.state?.scrollY))
+          .toBeLessThan(y);
+        await page.evaluate(() => {
+          document.documentElement.style.fontSize = "20px";
+        });
+      }
+      await expect.poll(() => page.evaluate(() => scrollY)).toBe(y);
+      if (moved) await expectReadingPosition(page, y);
+      else {
+        await expectAligned(page);
+        await page.setViewportSize(mobile);
+        await expectAligned(page);
+      }
+    });
+  }
+}

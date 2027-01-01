@@ -129,28 +129,38 @@ test("legacy palette aliases are separate from the stable, ordered ramps", () =>
   );
   expect(aliases.length).toBe(46);
   expect(new Set(aliases.map((m) => m[1])).size).toBe(aliases.length);
-  const ramps = manifest.UI_PALETTE_COLORS.filter((c) =>
-    /-\d+$/.test(c.cssVar),
-  );
   expect(aliases.map((m) => m[2]).sort()).toEqual(
-    ramps.map((c) => c.cssVar).sort(),
+    manifest.UI_PALETTE_COLORS.map((c) => c.cssVar).sort(),
   );
   for (const [, legacy, step] of aliases) {
     expect(
-      manifest.UI_PALETTE_COLORS.find((row) => row.cssVar === legacy),
-    ).toMatchObject({ group: "swatches", value: "var(" + step + ")" });
-  }
-  for (const family of ["neutral", "brand", "blue", "green", "gold", "red"]) {
-    const prefix = "--palette-zui-" + family + "-";
-    const steps = ramps.filter((c) => c.cssVar.startsWith(prefix));
-    expect(steps.length).toBeGreaterThan(0);
-    let prior = 1;
-    steps.forEach((c, i) => {
-      expect(c.cssVar).toBe(prefix + i);
-      const current = luminance(c.value);
-      expect(current).toBeLessThanOrEqual(prior);
-      prior = current;
+      manifest.UI_COLOR_TOKENS.find((row) => row.cssVar === legacy),
+    ).toMatchObject({
+      group: "legacy",
+      readonly: true,
+      default: "var(" + step + ")",
     });
+    expect(
+      manifest.UI_PALETTE_COLORS.some((row) => row.cssVar === legacy),
+    ).toBe(false);
+  }
+  const families = ["neutral", "brand", "blue", "green", "gold", "red"];
+  expect(manifest.UI_TOKEN_GROUPS.palette.map((group) => group.id)).toEqual(
+    families.map((family) => "zui-" + family),
+  );
+  for (const group of manifest.UI_TOKEN_GROUPS.palette) {
+    expect(manifest.UI_PALETTE_COLORS.some((c) => c.group === group.id)).toBe(
+      true,
+    );
+    let prior = 1;
+    manifest.UI_PALETTE_COLORS.filter((c) => c.group === group.id).forEach(
+      (c, i) => {
+        expect(c.cssVar).toBe("--palette-" + group.id + "-" + i);
+        const current = luminance(c.value);
+        expect(current).toBeLessThanOrEqual(prior);
+        prior = current;
+      },
+    );
   }
   expect(vars.get("--palette-zui-brand-4")).toBe("#895629");
   expect(vars.get("--palette-zui-brand-3")).toBe("#ae8556");

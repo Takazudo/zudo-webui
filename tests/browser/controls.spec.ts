@@ -126,6 +126,8 @@ test("keyboard steps, physical bounds, pointer capture, cancellation, reset and 
   await expect(panel.locator(":scope > [role=status]")).toContainText("初期化");
   expect(await box()).toEqual(start);
   const grip = (await move.boundingBox())!;
+  expect(grip.x + grip.width).toBeLessThan(start.x + start.width / 2);
+  expect(grip.y + grip.height).toBeLessThan(start.y + start.height / 2);
   await page.mouse.move(grip.x + 6, grip.y + 6);
   await page.mouse.down();
   await page.mouse.move(0, 0);
@@ -143,6 +145,8 @@ test("keyboard steps, physical bounds, pointer capture, cancellation, reset and 
   await move.dblclick();
   expect(await box()).toEqual(start);
   const corner = (await size.boundingBox())!;
+  expect(corner.x).toBeGreaterThan(start.x + start.width / 2);
+  expect(corner.y).toBeGreaterThan(start.y + start.height / 2);
   await page.mouse.move(corner.x + 6, corner.y + 6);
   await page.mouse.down();
   await page.mouse.move(0, 0);
@@ -235,13 +239,12 @@ for (const [handle, width, height] of [
     "locking " + handle + " preserves focus and resets only once",
     async ({ page }) => {
       await page.setViewportSize({ width: 593, height: 401 });
-      await page.goto("/recipes/");
-      const open = page.locator("[data-inspect]");
-      await expect(page.locator("#route-status")).toHaveCount(1);
+      await story(page, "dialog", "Flexible");
+      const open = page.getByText("参照画面を開く");
       await open.press("Enter");
       const grip = page.locator('[data-handle="' + handle + '"]');
       await grip.press("ArrowLeft");
-      const status = page.locator("dialog > [role=status]");
+      const status = page.locator("#inspector > [role=status]");
       await expect(status).toContainText("ピクセル");
       await status.evaluate((el) => {
         let updates = 0;
@@ -267,10 +270,10 @@ test("backdrop wheel locks only the modal background, including nested dialogs",
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 460 });
-  await page.goto("/recipes/");
-  await expect(page.locator("#route-status")).toHaveCount(1);
-  await page.locator("[data-inspect]").click();
-  await expect(page.locator("dialog")).toBeVisible();
+  await story(page, "dialog", "Flexible");
+  await page.addStyleTag({ content: "body { min-height: 200vh; }" });
+  await page.getByText("参照画面を開く").click();
+  await expect(page.locator("#inspector")).toBeVisible();
   const wheel = async () => {
     await page.mouse.move(4, 4);
     await page.mouse.wheel(0, 400);
@@ -280,7 +283,7 @@ test("backdrop wheel locks only the modal background, including nested dialogs",
   const before = await page.evaluate(() => scrollY);
   expect(await wheel()).toBe(before);
   await page.keyboard.press("Escape");
-  await expect(page.locator("dialog")).toBeHidden();
+  await expect(page.locator("#inspector")).toBeHidden();
   expect(await wheel()).toBeGreaterThan(before);
   await story(page, "dialog", "Flexible");
   await page.getByText("参照画面を開く").click();

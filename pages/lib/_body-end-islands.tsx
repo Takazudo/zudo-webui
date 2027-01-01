@@ -1,20 +1,4 @@
-// Host-side body-end islands helper.
-//
-// Mirrors the sibling zudo-doc showcase's pages/lib/_body-end-islands.tsx,
-// minus the doc-site islands this starter has no use for (AI chat, mermaid,
-// doc-history, client-router bootstrap): this starter mounts only the
-// engine's preview zdtp token panel bootstrap (`toggle-preview-token-panel`),
-// which the header trigger `withZudoSg` injects opens on engine routes.
-//
-// pages/index.tsx imports this file directly (as well as reaching it through
-// `_chrome-bindings.tsx`'s `chromeBindingsModule` wiring), so zfb's island
-// scanner is guaranteed to walk page -> this helper -> the real
-// engine-route bootstrap wrapper and register its constructor under the
-// SSR marker name. `chromeBindingsModule` then makes the injected
-// /components/* and /tokens routes render the same marker, so they hydrate
-// against that registered constructor too — not just this starter's
-// host-owned `/`.
-
+// Shared by the standard home, chapters and SG routes through chromeBindings.
 import type { Description } from "@takazudo/zfb/zudo-react";
 import SiteMotion from "./_site-motion";
 import { Island } from "@takazudo/zfb";
@@ -26,26 +10,60 @@ import { previewTokenPanelCaptureScript } from "@takazudo/zudo-sg/token-tweak";
 // paragraph. Follow only a fragment the reader is still positioned at.
 function keepChapterAnchor() {
   const selector = "article.zd-content :is(h1,h2,h3,h4,h5,h6)";
+  function chapterHeading() {
+    if (!location.hash || !location.pathname.startsWith("/docs/")) return null;
+    // A router history swap restores the URL and scroll position without
+    // necessarily restoring the browser's :target on the replacement node.
+    const target = document.querySelector(selector + ":target");
+    if (target) return target;
+    try {
+      const heading = document.getElementById(
+        decodeURIComponent(location.hash.slice(1)),
+      );
+      return heading?.matches(selector) ? heading : null;
+    } catch {
+      return null;
+    }
+  }
   let pinned: Element | undefined;
+  let pending: Element | undefined;
+  let traversal: { url: string; y: number } | undefined;
+  let clamped: number | undefined;
+  function scrollLimit() {
+    const root = document.documentElement;
+    return root.scrollHeight - root.clientHeight;
+  }
   let position: number | undefined;
   function stillPinned() {
     if (position === undefined) return false;
     if (position === scrollY) return true;
     // A shorter chapter can force the viewport up to its new scroll limit
     // before ResizeObserver runs. Only that clamp counts as the same position.
-    const root = document.documentElement;
-    const limit = root.scrollHeight - root.clientHeight;
+    const limit = scrollLimit();
     return position > limit && Math.abs(scrollY - limit) <= 1;
   }
   const observer = new ResizeObserver(() => {
-    const heading = pinned;
-    if (!heading?.isConnected || !heading.matches(":target") || !stillPinned())
+    const heading = pinned ?? pending;
+    if (!heading?.isConnected || heading !== chapterHeading() || !stillPinned())
       return;
     if (
       document.activeElement !== document.body &&
       !heading.contains(document.activeElement)
     )
       return;
+    // A short initial layout can truncate the saved offset. Restore that
+    // exact offset once it fits, including any distance the reader moved.
+    if (pending) {
+      if (position !== scrollY) return release();
+      if (clamped !== undefined) {
+        if (scrollLimit() < clamped) return;
+        scrollTo({ top: clamped, behavior: "instant" });
+        clamped = undefined;
+        position = scrollY;
+      }
+      if (Math.abs(offset(heading)) <= 1) remember();
+      return;
+    }
     // The sidebar transition changes line wrapping over several frames.
     // Follow the heading's actual width, including the last frame.
     if (Math.abs(offset(heading)) > 1) {
@@ -61,7 +79,9 @@ function keepChapterAnchor() {
   }
   function release() {
     observer.disconnect();
+    pending = undefined;
     pinned = undefined;
+    clamped = undefined;
     position = undefined;
     document.documentElement.removeAttribute("data-zui-chapter-pinned");
   }
@@ -73,32 +93,42 @@ function keepChapterAnchor() {
   document.addEventListener("focusin", () => {
     if (
       position !== undefined &&
-      !document.querySelector(":target")?.contains(document.activeElement)
+      !(pinned ?? pending)?.contains(document.activeElement)
     )
       release();
   });
-  function remember(explicit = false) {
-    const heading =
-      location.hash && location.pathname.startsWith("/docs/")
-        ? document.querySelector(selector + ":target")
-        : null;
+  function remember(explicit = false, restoring = false) {
+    const heading = chapterHeading();
     // A late hashchange may arrive after another frame of sidebar reflow.
     if (heading && heading === pinned && stillPinned()) return;
-    release();
     if (
       heading &&
-      (explicit ||
-        Math.abs(offset(heading)) < heading.getBoundingClientRect().height / 2)
-    ) {
-      pinned = heading;
+      heading === pending &&
+      !explicit &&
+      position === scrollY &&
+      Math.abs(offset(heading)) > 1
+    )
+      return;
+    release();
+    // Passive page events also run after a reader scroll or history restore.
+    // Adopt only an already aligned target, within scroll rounding tolerance.
+    if (heading) {
+      if (explicit || Math.abs(offset(heading)) <= 1) {
+        pinned = heading;
+        document.documentElement.setAttribute("data-zui-chapter-pinned", "");
+      } else if (restoring) {
+        pending = heading;
+      } else return;
       position = scrollY;
-      document.documentElement.setAttribute("data-zui-chapter-pinned", "");
       observer.observe(heading);
       // Fonts and content above the target can shift it without resizing it.
       observer.observe(heading.closest("article")!);
     }
   }
   addEventListener("popstate", (event) => {
+    // Capture the destination entry before scrollend records a shorter layout.
+    const y = event.state?.scrollY;
+    traversal = Number.isFinite(y) ? { url: location.href, y } : undefined;
     // ZFB leaves native fragment jumps to the browser (null state). The URL
     // changes before :target and scrollY. Enter on the same link can repeat
     // this scroll without a hashchange. Adopt it on the next frame, leaving
@@ -114,16 +144,53 @@ function keepChapterAnchor() {
       if (location.href === url) remember(true);
     });
   });
+  // On a fresh deep link, reflow can move the heading out of the proximity
+  // window before pageshow. Let early reader input cancel that initial jump.
+  const [navigation] = performance.getEntriesByType(
+    "navigation",
+  ) as PerformanceNavigationTiming[];
+  const initialUrl = location.href;
+  // Capture before the router seeds scroll and scrollend rewrites history.
+  const saved =
+    navigation?.type === "back_forward" && chapterHeading()
+      ? history.state?.scrollY
+      : undefined;
+  const limit = Number.isFinite(saved) ? scrollLimit() : undefined;
+  function recoverClamp(y: number, limit: number) {
+    if (pending && y > limit && Math.abs(scrollY - limit) <= 1) clamped = y;
+  }
+  let initial = true;
+  function cancelRestore() {
+    initial = false;
+    traversal = undefined;
+    if (pending) release();
+  }
+  for (const type of ["wheel", "pointerdown", "keydown", "touchstart"]) {
+    addEventListener(type, cancelRestore, { capture: true, passive: true });
+  }
   addEventListener("pageshow", (event) => {
     // A reload can precede the router's scrollend update. Honor the fragment
     // on explicit reloads, leaving back/forward scroll restoration intact.
-    const [navigation] = performance.getEntriesByType(
-      "navigation",
-    ) as PerformanceNavigationTiming[];
-    remember(!event.persisted && navigation?.type === "reload");
+    const untouched = initial && location.href === initialUrl;
+    const direct =
+      untouched &&
+      (navigation?.type === "navigate" || navigation?.type === "reload");
+    initial = false;
+    remember(
+      !event.persisted && direct,
+      event.persisted || (untouched && navigation?.type === "back_forward"),
+    );
+    if (untouched && !event.persisted && limit !== undefined)
+      recoverClamp(saved, limit);
   });
   addEventListener("hashchange", () => remember());
-  document.addEventListener("zfb:page-load", () => remember());
+  document.addEventListener("zfb:page-load", () => {
+    const entry = traversal;
+    traversal = undefined;
+    if (entry?.url !== location.href) return remember();
+    remember(false, true);
+    if (pending) recoverClamp(entry.y, scrollLimit());
+  });
 }
 
 /**

@@ -1,14 +1,14 @@
 ---
 title: "配色の基準と意味"
 description: "主操作のオレンジと、結果を伝える色を区別する。"
-sidebar_position: 7
+sidebar_position: 4
 ---
+
+保存ボタンの色だけを変えるとき、どこに書きますか？
 
 ## 淡い灰
 
-ライトとダークには B「淡い灰」を使う。初回は OS に合わせ、system、light、dark の選択を保存する。初回描画前に反映し、保存できない場合も表示を妨げない。オレンジはブランド、主操作、未読に絞り、結果は[通知の色と文言](/docs/notifications/)で伝える。
-
-
+ライトとダークには B「淡い灰」を使う。初回は OS に合わせ、system、light、dark の選択を保存する。初回描画前に反映し、保存できない場合も表示を妨げない。オレンジはブランド、主操作、未読に絞り、結果は[通知の色と文言](./notifications.mdx)で伝える。
 
 | 用途 | ライト | ダーク |
 | --- | --- | --- |
@@ -22,7 +22,6 @@ sidebar_position: 7
 | 主操作上の文字 | `#FFFAF5` | `#1C1C1C` |
 | リンク・フォーカス | `#7A4C24` | `#D69A66` |
 | 選択行の背景 | `#EEE1CF` | `#3B3630` |
-
 
 ここでの作業面は bg。描画ツールの下地を指す canvas はホストでは panel を参照する。画像自体に下地の色を焼き込まない。未読の文字は on-unread を使う。薄い区切り線は装飾専用。入力枠は field-border、フォーカスは focus を使い、実際に隣り合う色との比を文字で 4.5 対 1 以上、識別に必要な枠とフォーカスで 3 対 1 以上にする。
 
@@ -55,3 +54,45 @@ sidebar_position: 7
 ## 別の表示領域へ伝える
 
 同じ DOM 内の dialog は元の祖先の設定を引き継ぐ。離れたポータルは開く前に src/config/portal.ts の bindPortalScope(opener, container) を呼び、閉じるときに戻り値の関数で監視を解除する。同一オリジンのフレームなら読み込み後の documentElement に同期し、移動前に解除する。SG のプレビューは SG の同期処理に任せる。
+
+## 保存ボタンの色を追う
+
+[Button の見本](/components/button/)で保存を選び、明暗を切り替えます。次の定義例で、塗りを生の色から役割へ、役割からボタン内の変数へたどれます。
+
+```css
+:root {
+  color-scheme: light dark;
+  --palette-zui-brand-4: #895629;
+  --palette-zui-brand-3: #ae8556;
+  --palette-zui-neutral-0: #fffaf5;
+  --palette-zui-neutral-17: #1c1c1c;
+  --palette-zui-orange-light: var(--palette-zui-brand-4);
+  --palette-zui-orange-dark: var(--palette-zui-brand-3);
+  --palette-zui-on-fill-light: var(--palette-zui-neutral-0);
+  --palette-zui-on-fill-dark: var(--palette-zui-neutral-17);
+  --color-zui-primary-light: var(--palette-zui-orange-light);
+  --color-zui-primary-dark: var(--palette-zui-orange-dark);
+  --color-zui-primary: light-dark(
+    var(--color-zui-primary-light),
+    var(--color-zui-primary-dark)
+  );
+  --color-zui-on-primary-light: var(--palette-zui-on-fill-light);
+  --color-zui-on-primary-dark: var(--palette-zui-on-fill-dark);
+  --color-zui-on-primary: light-dark(
+    var(--color-zui-on-primary-light),
+    var(--color-zui-on-primary-dark)
+  );
+}
+.save {
+  --_save-fill: var(--color-zui-primary);
+  background: var(--_save-fill);
+  color: var(--color-zui-on-primary);
+}
+.save:hover { --_save-fill: var(--color-zui-primary-hover); }
+```
+
+```html
+<button class="save" type="button">保存</button>
+```
+
+一般的な接頭辞優先の `--zui-palette-brand-4` では、zdtp がパレットのグループと段階を抽出できません。`--palette-{group}-{n}` なら `zui-brand` がグループ、末尾の数字が段階です。ボタンのホバーだけを調整するときは局所変数を変えます。同じオレンジでも未読には専用の役割を残すと、主操作の変更が未読件数に波及しません。
