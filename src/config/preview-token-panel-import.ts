@@ -64,10 +64,43 @@ function takeLegacy(
   return values;
 }
 
+// Only a whole var() can be represented as a single ramp reference. The
+// fallback is irrelevant for a defined swatch, but may contain nested commas
+// and functions. Keep unknown names, invalid syntax and compound values intact.
+function referenceName(value: string) {
+  const css = value
+    .replace(/\/\*[\s\S]*?\*\//g, " ")
+    .replace(/^[\t\n\f\r ]+|[\t\n\f\r ]+$/g, "");
+  const head = /^var\([\t\n\f\r ]*(--[\w-]+)[\t\n\f\r ]*([,)])/i.exec(css);
+  if (!head || !css.endsWith(")")) return;
+  if (head[2] === ")") return head[0] === css ? head[1] : undefined;
+  if (globalThis.CSS?.supports && !CSS.supports("color", value)) return;
+
+  // CSS.supports accepts expressions containing more than one component.
+  // Require the final ')' to close this var(), including for empty fallbacks.
+  const stack: string[] = [];
+  let quote = "";
+  for (let i = head[0].length; i < css.length - 1; i++) {
+    const c = css[i];
+    if (c === "\\") {
+      if (++i === css.length - 1) return;
+    } else if (quote) {
+      if (c === quote) quote = "";
+    } else if (c === '"' || c === "'") quote = c;
+    else if (c === "/" && css[i + 1] === "*") return;
+    else if (c === "(") stack.push(")");
+    else if (c === "[") stack.push("]");
+    else if (c === "{") stack.push("}");
+    else if (")]}".includes(c)) {
+      if (stack.pop() !== c) return;
+    } else if (!stack.length && (c === ";" || c === "!")) return;
+  }
+  if (!quote && !stack.length) return head[1];
+}
+
 function mapping(value: string) {
-  const step = UI_PALETTE_COLORS.find(
-    (item) => value === "var(" + item.cssVar + ")",
-  );
+  const name = referenceName(value);
+  const step = UI_PALETTE_COLORS.find((item) => item.cssVar === name);
   return step
     ? { ref: { tab: "palette", tier: step.group, item: step.id } }
     : { literal: value };
@@ -128,10 +161,10 @@ export function migratePaletteJSON(text: string): string {
     const restored: Record<string, string> = {};
     for (const [name, value] of old) {
       if (id === "palette" && aliases.some((item) => item.cssVar === name)) {
-        aliasValues.set("var(" + name + ")", value);
+        aliasValues.set(name, value);
         // A former swatch alias can affect several independent mode slots.
         for (const role of UI_COLOR_TOKENS) {
-          if (role.group === "semantic" && role.default === "var(" + name + ")")
+          if (role.group === "semantic" && referenceName(role.default) === name)
             roles[role.cssVar] = mapping(value);
         }
       } else if (
@@ -155,8 +188,11 @@ export function migratePaletteJSON(text: string): string {
     (name) => writable.get(name) === "color",
   );
   for (const [name, value] of explicit) {
-    const alias = aliases.find((item) => value === "var(" + item.cssVar + ")");
-    roles[name] = mapping(aliasValues.get(value) ?? alias?.default ?? value);
+    const target = referenceName(value);
+    const alias = aliases.find((item) => item.cssVar === target);
+    roles[name] = mapping(
+      alias ? (aliasValues.get(alias.cssVar) ?? alias.default) : value,
+    );
   }
   if (Object.keys(roles).length) {
     const color = tabs.color === undefined ? {} : tabs.color;

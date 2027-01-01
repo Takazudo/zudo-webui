@@ -203,10 +203,16 @@ for (const version of ["v2", "v3"]) {
               [group("swatches")]: {
                 "--palette-zui-brand-4": "#456789",
                 "--palette-zui-orange-light": "#abcdef",
+                "--palette-zui-orange-dark": "#bccdee",
               },
             },
             "ui-color": {
-              [group("roles")]: { "--color-zui-primary-light": "#112233" },
+              [group("roles")]: {
+                "--color-zui-primary-light": "#112233",
+                "--color-zui-unread-light": "var( --palette-zui-orange-light )",
+                "--color-zui-primary-dark":
+                  "var(--palette-zui-orange-dark, red)",
+              },
             },
             "ui-spacing": {
               [group("rhythm")]: { "--spacing-zui-ui-compact-inset": "2rem" },
@@ -235,6 +241,18 @@ for (const version of ["v2", "v3"]) {
         "36px",
       );
       await dialog.getByRole("button", { name: "Close", exact: true }).click();
+      await page.emulateMedia({ colorScheme: "dark" });
+      await expect(action).toHaveCSS("background-color", "rgb(188, 205, 238)");
+      expect(
+        await frame
+          .locator("html")
+          .evaluate((el) =>
+            ["light", "dark"].map((mode) =>
+              el.style.getPropertyValue("--palette-zui-orange-" + mode),
+            ),
+          ),
+      ).toEqual(["", ""]);
+      await page.emulateMedia({ colorScheme: "light" });
       await page.locator('[data-zdtp-action="reset"]').click();
       await expect(sample).toHaveCSS("padding", "12px");
       await expect(action).toHaveCSS("font-size", "14px");

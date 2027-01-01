@@ -375,7 +375,11 @@ function mixedJSON(schema: string, raw = schema === SCHEMA_V2) {
     $schema: schema,
     tabs: {
       "ui-color": {
-        [group("roles")]: { "--color-zui-primary-light": "#112233" },
+        [group("roles")]: {
+          "--color-zui-primary-light": "#112233",
+          "--color-zui-link-light": "var( --palette-zui-orange-light )",
+          "--color-zui-link-dark": "var(--palette-zui-orange-dark, red)",
+        },
       },
       "ui-spacing": {
         [group("rhythm")]: { "--spacing-zui-ui-compact-inset": "2rem" },
@@ -384,7 +388,12 @@ function mixedJSON(schema: string, raw = schema === SCHEMA_V2) {
       "ui-size": {
         [group("metrics")]: { "--size-zui-ui-compact-control": "3rem" },
       },
-      "ui-palette": { [group("swatches")]: swatches },
+      "ui-palette": {
+        [group("swatches")]: {
+          ...swatches,
+          "--palette-zui-orange-dark": "#bccdee",
+        },
+      },
     },
   });
 }
@@ -459,6 +468,9 @@ test.each([
         mixed ? "#112233" : "#abcdef",
       );
       if (mixed) {
+        expect(loaded.get("--color-zui-link-light")).toBe("#abcdef");
+        expect(loaded.get("--color-zui-link-dark")).toBe("#bccdee");
+        expect(loaded.has("--palette-zui-orange-dark")).toBe(false);
         expect(loaded.get("--spacing-zui-ui-compact-inset")).toBe("2rem");
         expect(loaded.get("--text-zui-ui-label")).toBe("1rem");
         expect(loaded.get("--size-zui-ui-compact-control")).toBe("3rem");
@@ -612,6 +624,80 @@ test("legacy non-palette tabs migrate alone and only in their writable category"
   });
 });
 
+test.each([SCHEMA_V2, SCHEMA_V3])(
+  "%s preserves whole CSS swatch references and keeps explicit roles ahead of aliases",
+  (schema) => {
+    const doc = JSON.parse(mixedJSON(schema));
+    const roles = doc.tabs["ui-color"][schema === SCHEMA_V2 ? "raw" : "roles"];
+    Object.assign(roles, {
+      "--color-zui-primary-light": "var( --palette-zui-orange-light )",
+      "--color-zui-primary-dark": "var(--palette-zui-orange-dark, red)",
+      "--color-zui-unread-light": "var(--palette-zui-orange-light)",
+      "--color-zui-link-light":
+        "VAR(\n--palette-zui-orange-light\t, var(--other, rgb(1, 2, 3)))",
+      "--color-zui-link-dark": "var(--palette-zui-orange-dark,)",
+      "--color-zui-focus-dark": "var( --palette-zui-brand-4, blue )",
+      "--color-zui-focus-light":
+        schema === SCHEMA_V2
+          ? "#223344"
+          : "var(--palette-zui-orange-dark, #000)",
+    });
+    if (schema === SCHEMA_V3)
+      doc.tabs.color = {
+        semantic: { "--color-zui-focus-light": { literal: "#223344" } },
+      };
+    const migrated = migratePaletteJSON(JSON.stringify(doc));
+    expect(migratePaletteJSON(migrated)).toBe(migrated);
+    const { state, warnings, unknownTokens } = deserialize(
+      JSON.parse(migrated),
+      {},
+      config,
+    );
+    expect(warnings).toEqual([]);
+    expect(unknownTokens).toEqual([]);
+    expect(state.color.semanticMappings).toMatchObject({
+      "ui-color-zui-primary-light": { literal: "#abcdef" },
+      "ui-color-zui-primary-dark": { literal: "#bccdee" },
+      "ui-color-zui-unread-light": { literal: "#abcdef" },
+      "ui-color-zui-link-light": { literal: "#abcdef" },
+      "ui-color-zui-link-dark": { literal: "#bccdee" },
+      "ui-color-zui-focus-light": { literal: "#223344" },
+      "ui-color-zui-focus-dark": {
+        ref: {
+          tab: "palette",
+          tier: "zui-brand",
+          item: "ui-palette-zui-brand-4",
+        },
+      },
+    });
+    expect(state.tabs?.palette).toEqual({
+      "zui-brand": { "ui-palette-zui-brand-4": "#456789" },
+    });
+  },
+);
+
+test("invalid, unknown and compound expressions never become a single swatch", () => {
+  const doc = JSON.parse(mixedJSON(SCHEMA_V3));
+  for (const value of [
+    "var(--palette-zui-orange-light extra)",
+    "var(--palette-zui-orange-light, /* unclosed)",
+    "var(\u00a0--palette-zui-orange-light)",
+    "var(--palette-zui-orange-light, rgb(1,2,3)",
+    "var(--palette-zui-orange-light, red) var(--other)",
+    "var(--palette-zui-orange-light, red; blue)",
+    "var(--palette-zui-orange-light, 'unclosed)",
+    "var(--palette-zui-Orange-light, red)",
+    "var(--unknown, var(--palette-zui-orange-light))",
+    "color-mix(in srgb, var(--palette-zui-orange-light), white)",
+  ]) {
+    doc.tabs["ui-color"].roles["--color-zui-primary-light"] = value;
+    const output = JSON.parse(migratePaletteJSON(JSON.stringify(doc)));
+    expect(output.tabs.color.semantic["--color-zui-primary-light"]).toEqual({
+      literal: value,
+    });
+  }
+});
+
 test("current-format overrides win over explicit old roles and alias fallbacks", () => {
   const doc = JSON.parse(mixedJSON(SCHEMA_V3));
   doc.tabs["ui-color"].roles["--color-zui-link-light"] =
@@ -628,6 +714,9 @@ test("current-format overrides win over explicit old roles and alias fallbacks",
   expect(output.tabs.color.semantic).toEqual({
     "--color-zui-primary-light": { literal: "#445566" },
     "--color-zui-link-light": { literal: "#abcdef" },
+    "--color-zui-primary-dark": { literal: "#bccdee" },
+    "--color-zui-unread-dark": { literal: "#bccdee" },
+    "--color-zui-link-dark": { literal: "#bccdee" },
     "--color-zui-unread-light": { literal: "#abcdef" },
   });
   for (const id of ["font", "spacing", "size"])
