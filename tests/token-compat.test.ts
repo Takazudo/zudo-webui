@@ -369,10 +369,35 @@ test("zdtp v3 restores both legacy and numbered swatches in the host palette", (
   });
 });
 
-test(
-  "preview Load restores both old swatches without writing aliases",
+function mixedJSON(schema: string, raw = schema === SCHEMA_V2) {
+  const group = (id: string) => (raw ? "raw" : id);
+  return JSON.stringify({
+    $schema: schema,
+    tabs: {
+      "ui-color": {
+        [group("roles")]: { "--color-zui-primary-light": "#112233" },
+      },
+      "ui-spacing": {
+        [group("rhythm")]: { "--spacing-zui-ui-compact-inset": "2rem" },
+      },
+      "ui-font": { [group("type")]: { "--text-zui-ui-label": "1rem" } },
+      "ui-size": {
+        [group("metrics")]: { "--size-zui-ui-compact-control": "3rem" },
+      },
+      "ui-palette": { [group("swatches")]: swatches },
+    },
+  });
+}
+
+test.each([
+  { name: "both old swatches", text: legacyJSON, mixed: false },
+  { name: "mixed v2 raw", text: mixedJSON(SCHEMA_V2), mixed: true },
+  { name: "mixed v3 raw", text: mixedJSON(SCHEMA_V3, true), mixed: true },
+  { name: "mixed v3 groups", text: mixedJSON(SCHEMA_V3), mixed: true },
+])(
+  "preview Load restores $name without writing aliases",
   { timeout: 20000 },
-  async () => {
+  async ({ name, text, mixed }) => {
     const frame = document.createElement("iframe");
     // Capture the real SG bridge messages without loading an iframe in happy-dom.
     const messages = vi.fn();
@@ -380,7 +405,11 @@ test(
       value: { postMessage: messages },
     });
     registerPreviewIframe(frame);
-    const panel = configurePanel(config);
+    // Give each real panel independent storage, including the pre-Load check.
+    const panel = configurePanel({
+      ...config,
+      storagePrefix: config.storagePrefix + "-" + name.replaceAll(" ", "-"),
+    });
     function applied() {
       const result = new Map<string, string>();
       for (const [message] of messages.mock.calls) {
@@ -405,7 +434,7 @@ test(
       const input = (await vi.waitFor(() =>
         find('dialog[data-design-token-panel-modal-variant="import"] textarea'),
       )) as HTMLTextAreaElement;
-      input.value = legacyJSON;
+      input.value = text;
       input.dispatchEvent(new Event("input", { bubbles: true }));
       const load = await vi.waitFor(() => {
         const button = Array.from(
@@ -425,10 +454,20 @@ test(
       await vi.waitFor(() =>
         expect(applied().get("--palette-zui-brand-4")).toBe("#456789"),
       );
-      expect(applied().get("--color-zui-primary-light")).toBe("#abcdef");
-      expect(applied().get("--color-zui-unread-light")).toBe("#abcdef");
-      expect(applied().has("--palette-zui-orange-light")).toBe(false);
-      expect(applied().has("--color-zui-primary")).toBe(false);
+      const loaded = applied();
+      expect(loaded.get("--color-zui-primary-light")).toBe(
+        mixed ? "#112233" : "#abcdef",
+      );
+      if (mixed) {
+        expect(loaded.get("--spacing-zui-ui-compact-inset")).toBe("2rem");
+        expect(loaded.get("--text-zui-ui-label")).toBe("1rem");
+        expect(loaded.get("--size-zui-ui-compact-control")).toBe("3rem");
+      }
+      expect(loaded.get("--color-zui-unread-light")).toBe("#abcdef");
+      expect(loaded.has("--palette-zui-orange-light")).toBe(false);
+      expect(loaded.has("--color-zui-primary")).toBe(false);
+      expect(loaded.has("--spacing-zui-ui-inset")).toBe(false);
+      expect(loaded.has("--size-zui-ui-control")).toBe(false);
     } finally {
       panel.destroy();
       unregisterPreviewIframe(frame);
@@ -526,4 +565,108 @@ test("all 46 exported alias defaults restore their 72 live references", () => {
   expect(state.color.semanticMappings).toEqual(
     config.tabs[0].colorExtras!.semanticDefaults,
   );
+});
+
+test("legacy non-palette tabs migrate alone and only in their writable category", () => {
+  const blocked = {
+    "--spacing-zui-ui-inset": "8rem",
+    "--size-zui-ui-compact-control": "9rem",
+    "--unknown": "1px",
+  };
+  const input = JSON.stringify({
+    $schema: SCHEMA_V2,
+    tabs: {
+      "ui-spacing": {
+        raw: { ...blocked, "--spacing-zui-ui-compact-inset": "2rem" },
+      },
+      "ui-size": { raw: { "--size-zui-ui-touch": "2px" } },
+      "ui-color": {
+        raw: {
+          "--color-zui-primary": "red",
+          "--color-zui-link-dark": "var(--palette-zui-brand-4)",
+        },
+      },
+      "ui-text": { raw: { "--text-zui-ui-label": "1rem" } },
+    },
+  });
+  const migrated = migratePaletteJSON(input);
+  expect(migratePaletteJSON(migrated)).toBe(migrated);
+  const output = JSON.parse(migrated);
+  expect(output.tabs).toEqual({
+    "ui-spacing": { raw: blocked },
+    "ui-size": { raw: { "--size-zui-ui-touch": "2px" } },
+    "ui-color": { raw: { "--color-zui-primary": "red" } },
+    spacing: { raw: { "--spacing-zui-ui-compact-inset": "2rem" } },
+    font: { raw: { "--text-zui-ui-label": "1rem" } },
+    color: {
+      semantic: {
+        "--color-zui-link-dark": {
+          ref: {
+            tab: "palette",
+            tier: "zui-brand",
+            item: "ui-palette-zui-brand-4",
+          },
+        },
+      },
+    },
+  });
+});
+
+test("current-format overrides win over explicit old roles and alias fallbacks", () => {
+  const doc = JSON.parse(mixedJSON(SCHEMA_V3));
+  doc.tabs["ui-color"].roles["--color-zui-link-light"] =
+    "var(--palette-zui-orange-light)";
+  doc.tabs.color = {
+    semantic: { "--color-zui-primary-light": { literal: "#445566" } },
+  };
+  doc.tabs.font = { raw: { "--text-zui-ui-label": "1.25rem" } };
+  doc.tabs.spacing = {
+    "spacing-compact": { "--spacing-zui-ui-compact-inset": "4rem" },
+  };
+  doc.tabs.size = { raw: { "--size-zui-ui-compact-control": "5rem" } };
+  const output = JSON.parse(migratePaletteJSON(JSON.stringify(doc)));
+  expect(output.tabs.color.semantic).toEqual({
+    "--color-zui-primary-light": { literal: "#445566" },
+    "--color-zui-link-light": { literal: "#abcdef" },
+    "--color-zui-unread-light": { literal: "#abcdef" },
+  });
+  for (const id of ["font", "spacing", "size"])
+    expect(output.tabs[id]).toEqual(doc.tabs[id]);
+});
+
+test("legacy raw defaults round-trip all 143 writable names through ZDTP", () => {
+  const input: Record<string, { raw: Record<string, string> }> = {};
+  for (const v of variants.filter((v) => !v.readonly)) {
+    (input["ui-" + v.category] ??= { raw: {} }).raw[v.cssVar] = v.value;
+  }
+  const migrated = migratePaletteJSON(
+    JSON.stringify({ $schema: SCHEMA_V2, tabs: input }),
+  );
+  const { state, warnings, unknownTokens } = deserialize(
+    JSON.parse(migrated),
+    {},
+    config,
+  );
+  expect(warnings).toEqual([]);
+  expect(unknownTokens).toEqual([]);
+  expect(state.color.semanticMappings).toEqual(
+    config.tabs[0].colorExtras!.semanticDefaults,
+  );
+  for (const tab of config.tabs) {
+    if (tab.id === "color") continue;
+    for (const tier of tab.tiers)
+      for (const item of tier.items) {
+        const slice =
+          tab.id === "palette"
+            ? state.tabs?.palette?.[tier.id]
+            : tab.id === "spacing"
+              ? state.spacing
+              : tab.id === "font"
+                ? state.typography
+                : state.size;
+        expect(slice?.[item.id], item.cssVar).toBe(
+          input["ui-" + tab.id].raw[item.cssVar],
+        );
+      }
+  }
 });

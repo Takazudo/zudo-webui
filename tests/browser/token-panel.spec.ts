@@ -183,3 +183,63 @@ test("Load migrates the old swatch and its alias without enabling alias writes",
   await page.locator('[data-zdtp-action="reset"]').click();
   await expect(save).toHaveCSS("background-color", light);
 });
+
+for (const version of ["v2", "v3"]) {
+  test(
+    "Load restores mixed legacy " + version + " roles and dimensions",
+    async ({ page }) => {
+      await open(page, "/components/density/");
+      const frame = page.frameLocator("iframe").first();
+      const sample = frame.locator(".zui-sample");
+      const action = sample.locator("nav .zui-action");
+      const group = (name: string) => (version === "v2" ? "raw" : name);
+      await page.locator('[data-zdtp-action="import"]').click();
+      const dialog = page.getByRole("dialog", { name: "Load Design Tokens" });
+      await dialog.getByLabel("Design tokens JSON").fill(
+        JSON.stringify({
+          $schema: "zudo-design-tokens/" + version,
+          tabs: {
+            "ui-palette": {
+              [group("swatches")]: {
+                "--palette-zui-brand-4": "#456789",
+                "--palette-zui-orange-light": "#abcdef",
+              },
+            },
+            "ui-color": {
+              [group("roles")]: { "--color-zui-primary-light": "#112233" },
+            },
+            "ui-spacing": {
+              [group("rhythm")]: { "--spacing-zui-ui-compact-inset": "2rem" },
+            },
+            "ui-font": { [group("type")]: { "--text-zui-ui-label": "1rem" } },
+            "ui-size": {
+              [group("metrics")]: { "--size-zui-ui-compact-control": "3rem" },
+            },
+          },
+        }),
+      );
+      const load = dialog.getByRole("button", { name: "Load", exact: true });
+      await expect(load).toBeVisible();
+      await expect(sample).toHaveCSS("padding", "12px");
+      await load.click();
+      await expect(action).toHaveCSS("background-color", "rgb(17, 34, 51)");
+      await expect(frame.locator("html")).toHaveCSS(
+        "--color-zui-unread-light",
+        "#abcdef",
+      );
+      await expect(sample).toHaveCSS("padding", "32px");
+      await expect(action).toHaveCSS("font-size", "16px");
+      await expect(action).toHaveCSS("min-height", "48px");
+      await expect(sample.locator("article .zui-action")).toHaveCSS(
+        "min-height",
+        "36px",
+      );
+      await dialog.getByRole("button", { name: "Close", exact: true }).click();
+      await page.locator('[data-zdtp-action="reset"]').click();
+      await expect(sample).toHaveCSS("padding", "12px");
+      await expect(action).toHaveCSS("font-size", "14px");
+      await expect(action).toHaveCSS("min-height", "28px");
+      await expect(action).toHaveCSS("background-color", "rgb(137, 86, 41)");
+    },
+  );
+}
