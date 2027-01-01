@@ -417,8 +417,20 @@ export function draftBody(row, body, sha) {
  * @param {ApiRecord} result
  * @param {ApiRecord} expected
  */
+export function sameRelease(result, expected) {
+  // The GitHub editor can return CRLF. Never rewrite the approved notes,
+  // their digest, the claim receipt or any other response field.
+  assert(typeof result.body === "string" && typeof expected.body === "string");
+  const body = result.body.replaceAll("\r\n", "\n");
+  assert(!body.includes("\r"), "lone CR in release body");
+  same({ ...result, body }, expected);
+}
+/**
+ * @param {ApiRecord} result
+ * @param {ApiRecord} expected
+ */
 export function revision(result, expected) {
-  same(result, { ...expected, assets: [], published_at: null });
+  sameRelease(result, { ...expected, assets: [], published_at: null });
   same(result.author, { login: "github-actions[bot]", id: 41898282 });
   assert(
     result.node_id &&
