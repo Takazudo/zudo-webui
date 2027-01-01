@@ -29,6 +29,7 @@ import {
   names,
   noCollision,
   draftBody,
+  sameRelease,
   revision,
 } from "./guards.mjs";
 import { rehearse, checkArchive } from "./rehearse.mjs";
@@ -298,7 +299,7 @@ async function finalize(ctx) {
     await api(path),
     await api("releases/tags/" + ctx.draft.tag_name),
   ]) {
-    same(r, {
+    sameRelease(r, {
       ...ctx.draft,
       draft: false,
       id: rev.id,
