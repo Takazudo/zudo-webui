@@ -69,11 +69,9 @@ function keepChapterAnchor() {
     // A late hashchange may arrive after another frame of sidebar reflow.
     if (heading && heading === pinned && stillPinned()) return;
     release();
-    if (
-      heading &&
-      (explicit ||
-        Math.abs(offset(heading)) < heading.getBoundingClientRect().height / 2)
-    ) {
+    // Passive page events also run after a reader scroll or history restore.
+    // Adopt only an already aligned target, within scroll rounding tolerance.
+    if (heading && (explicit || Math.abs(offset(heading)) <= 1)) {
       pinned = heading;
       position = scrollY;
       document.documentElement.setAttribute("data-zui-chapter-pinned", "");
@@ -118,11 +116,11 @@ function keepChapterAnchor() {
       "navigation",
     ) as PerformanceNavigationTiming[];
     const direct =
-      navigation?.type === "navigate" &&
+      (navigation?.type === "navigate" || navigation?.type === "reload") &&
       location.href === initialUrl &&
       !initial.signal.aborted;
     initial.abort();
-    remember(!event.persisted && (direct || navigation?.type === "reload"));
+    remember(!event.persisted && direct);
   });
   addEventListener("hashchange", () => remember());
   document.addEventListener("zfb:page-load", () => remember());
