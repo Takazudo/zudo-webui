@@ -556,3 +556,63 @@ test("history restores a near heading wheel scroll without re-pinning", async ({
   await expect(page).toHaveURL(/\?long#tree$/);
   await expectReadingPosition(page, y);
 });
+
+for (const moved of [false, true]) {
+  test(
+    "product navigation restores the " +
+      (moved ? "reader position" : "chapter anchor") +
+      " across resize",
+    async ({ page }) => {
+      // Exercise the real article and header through the router's document swap.
+      await page.unroute("**" + chapter + "*");
+      await page.setViewportSize(tablet);
+      await page.emulateMedia({ colorScheme: "dark" });
+      await page.addInitScript(() => {
+        document.addEventListener("DOMContentLoaded", () => {
+          document.documentElement.style.fontSize = "20px";
+        });
+      });
+      const url = chapter + "layout/#tree";
+      await page.goto(url);
+      await expectAligned(page);
+      const y = moved
+        ? await readPastHeading(page)
+        : await page.evaluate(() => scrollY);
+      await expect
+        .poll(() => page.evaluate(() => history.state?.scrollY))
+        .toBe(y);
+      await page.locator('a[data-nav-category="products"]:visible').click();
+      await expect(page).toHaveURL(/\/docs\/products\/$/);
+      await page.goBack();
+      await expect(page).toHaveURL(url);
+      await expect(page.locator("article #tree")).toBeFocused();
+      if (moved) await expectReadingPosition(page, y);
+      else await expectAligned(page);
+      for (const size of [desktop, mobile]) {
+        await page.setViewportSize(size);
+        if (!moved) {
+          await expectAligned(page);
+        } else {
+          await page.evaluate(
+            () =>
+              new Promise((resolve) =>
+                requestAnimationFrame(() => requestAnimationFrame(resolve)),
+              ),
+          );
+          await expect(page.locator("html")).not.toHaveAttribute(
+            "data-zui-chapter-pinned",
+          );
+          const distance = await page
+            .locator("#tree")
+            .evaluate((el) =>
+              Math.abs(
+                el.getBoundingClientRect().top -
+                  parseFloat(getComputedStyle(el).scrollMarginTop),
+              ),
+            );
+          expect(distance).toBeGreaterThan(1);
+        }
+      }
+    },
+  );
+}
