@@ -492,3 +492,127 @@ test("a direct tablet fragment survives reflow before pageshow", async ({
     await expectAligned(page);
   }
 });
+
+async function readPastHeading(page: Page) {
+  const y = await page.evaluate(() => scrollY + 8);
+  await page.mouse.move(550, 350);
+  await page.mouse.wheel(0, 8);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(y);
+  return y;
+}
+
+async function expectReadingPosition(page: Page, y: number) {
+  await expectHeading(page);
+  expect(await page.evaluate(() => scrollY)).toBe(y);
+  await expect(page.locator("html")).not.toHaveAttribute(
+    "data-zui-chapter-pinned",
+  );
+}
+
+test("a near heading wheel scroll before pageshow survives page load", async ({
+  page,
+}) => {
+  await page.setViewportSize(tablet);
+  // Keep load pending while Chromium places the fragment and accepts input.
+  let resume!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    resume = resolve;
+  });
+  await page.route("**/pending.png", async (route) => {
+    await pending;
+    await route.abort();
+  });
+  await page.addInitScript(() => {
+    document.addEventListener("DOMContentLoaded", () => {
+      const image = new Image();
+      image.hidden = true;
+      image.src = "/pending.png";
+      document.body.append(image);
+    });
+  });
+  await page.goto(chapter + "#tree", { waitUntil: "domcontentloaded" });
+  let y: number;
+  try {
+    await expectAligned(page);
+    y = await readPastHeading(page);
+    expect(await page.evaluate(() => document.readyState)).toBe("interactive");
+  } finally {
+    resume();
+  }
+  await page.waitForLoadState("load");
+  await expectReadingPosition(page, y);
+});
+
+test("history restores a near heading wheel scroll without re-pinning", async ({
+  page,
+}) => {
+  await page.setViewportSize(tablet);
+  await page.goto(chapter + "?long#tree");
+  await expectAligned(page);
+  const y = await readPastHeading(page);
+  await expect.poll(() => page.evaluate(() => history.state?.scrollY)).toBe(y);
+  await page.goto("/404.html");
+  await page.goBack();
+  await expect(page).toHaveURL(/\?long#tree$/);
+  await expectReadingPosition(page, y);
+});
+
+for (const moved of [false, true]) {
+  test(
+    "product navigation restores the " +
+      (moved ? "reader position" : "chapter anchor") +
+      " across resize",
+    async ({ page }) => {
+      // Exercise the real article and header through the router's document swap.
+      await page.unroute("**" + chapter + "*");
+      await page.setViewportSize(tablet);
+      await page.emulateMedia({ colorScheme: "dark" });
+      await page.addInitScript(() => {
+        document.addEventListener("DOMContentLoaded", () => {
+          document.documentElement.style.fontSize = "20px";
+        });
+      });
+      const url = chapter + "layout/#tree";
+      await page.goto(url);
+      await expectAligned(page);
+      const y = moved
+        ? await readPastHeading(page)
+        : await page.evaluate(() => scrollY);
+      await expect
+        .poll(() => page.evaluate(() => history.state?.scrollY))
+        .toBe(y);
+      await page.locator('a[data-nav-category="products"]:visible').click();
+      await expect(page).toHaveURL(/\/docs\/products\/$/);
+      await page.goBack();
+      await expect(page).toHaveURL(url);
+      await expect(page.locator("article #tree")).toBeFocused();
+      if (moved) await expectReadingPosition(page, y);
+      else await expectAligned(page);
+      for (const size of [desktop, mobile]) {
+        await page.setViewportSize(size);
+        if (!moved) {
+          await expectAligned(page);
+        } else {
+          await page.evaluate(
+            () =>
+              new Promise((resolve) =>
+                requestAnimationFrame(() => requestAnimationFrame(resolve)),
+              ),
+          );
+          await expect(page.locator("html")).not.toHaveAttribute(
+            "data-zui-chapter-pinned",
+          );
+          const distance = await page
+            .locator("#tree")
+            .evaluate((el) =>
+              Math.abs(
+                el.getBoundingClientRect().top -
+                  parseFloat(getComputedStyle(el).scrollMarginTop),
+              ),
+            );
+          expect(distance).toBeGreaterThan(1);
+        }
+      }
+    },
+  );
+}

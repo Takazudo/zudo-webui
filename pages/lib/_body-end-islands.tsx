@@ -10,6 +10,21 @@ import { previewTokenPanelCaptureScript } from "@takazudo/zudo-sg/token-tweak";
 // paragraph. Follow only a fragment the reader is still positioned at.
 function keepChapterAnchor() {
   const selector = "article.zd-content :is(h1,h2,h3,h4,h5,h6)";
+  function chapterHeading() {
+    if (!location.hash || !location.pathname.startsWith("/docs/")) return null;
+    // A router history swap restores the URL and scroll position without
+    // necessarily restoring the browser's :target on the replacement node.
+    const target = document.querySelector(selector + ":target");
+    if (target) return target;
+    try {
+      const heading = document.getElementById(
+        decodeURIComponent(location.hash.slice(1)),
+      );
+      return heading?.matches(selector) ? heading : null;
+    } catch {
+      return null;
+    }
+  }
   let pinned: Element | undefined;
   let position: number | undefined;
   function stillPinned() {
@@ -23,7 +38,7 @@ function keepChapterAnchor() {
   }
   const observer = new ResizeObserver(() => {
     const heading = pinned;
-    if (!heading?.isConnected || !heading.matches(":target") || !stillPinned())
+    if (!heading?.isConnected || heading !== chapterHeading() || !stillPinned())
       return;
     if (
       document.activeElement !== document.body &&
@@ -55,25 +70,17 @@ function keepChapterAnchor() {
     if (position !== undefined && !stillPinned()) release();
   });
   document.addEventListener("focusin", () => {
-    if (
-      position !== undefined &&
-      !document.querySelector(":target")?.contains(document.activeElement)
-    )
+    if (position !== undefined && !pinned?.contains(document.activeElement))
       release();
   });
   function remember(explicit = false) {
-    const heading =
-      location.hash && location.pathname.startsWith("/docs/")
-        ? document.querySelector(selector + ":target")
-        : null;
+    const heading = chapterHeading();
     // A late hashchange may arrive after another frame of sidebar reflow.
     if (heading && heading === pinned && stillPinned()) return;
     release();
-    if (
-      heading &&
-      (explicit ||
-        Math.abs(offset(heading)) < heading.getBoundingClientRect().height / 2)
-    ) {
+    // Passive page events also run after a reader scroll or history restore.
+    // Adopt only an already aligned target, within scroll rounding tolerance.
+    if (heading && (explicit || Math.abs(offset(heading)) <= 1)) {
       pinned = heading;
       position = scrollY;
       document.documentElement.setAttribute("data-zui-chapter-pinned", "");
@@ -118,11 +125,11 @@ function keepChapterAnchor() {
       "navigation",
     ) as PerformanceNavigationTiming[];
     const direct =
-      navigation?.type === "navigate" &&
+      (navigation?.type === "navigate" || navigation?.type === "reload") &&
       location.href === initialUrl &&
       !initial.signal.aborted;
     initial.abort();
-    remember(!event.persisted && (direct || navigation?.type === "reload"));
+    remember(!event.persisted && direct);
   });
   addEventListener("hashchange", () => remember());
   document.addEventListener("zfb:page-load", () => remember());
