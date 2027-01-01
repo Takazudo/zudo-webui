@@ -26,13 +26,18 @@ const slsa = "https://slsa.dev/provenance/v1";
 const encoded = (name) => name.replace("/", "%2f");
 
 export class Pending extends Error {}
+export class AttestationPending extends Pending {}
 /** @param {string} path */
 async function get(path, binary = false) {
   const response = await fetch(registry + path, {
     redirect: "error",
     signal: AbortSignal.timeout(25000),
   });
-  if (response.status === 404) throw new Pending("registry 404");
+  if (response.status === 404) {
+    if (path.startsWith("-/npm/v1/attestations/"))
+      throw new AttestationPending("attestations 404");
+    throw new Pending("registry 404");
+  }
   assert.equal(response.status, 200, "registry read");
   return binary
     ? Buffer.from(await response.arrayBuffer())
