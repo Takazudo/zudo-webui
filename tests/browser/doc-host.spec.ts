@@ -583,11 +583,27 @@ for (const moved of [false, true]) {
         .toBe(y);
       await page.locator('a[data-nav-category="products"]:visible').click();
       await expect(page).toHaveURL(/\/docs\/products\/$/);
+      // A URL change alone doesn't establish that the new article is ready.
+      await expect(page.locator("article h1")).toHaveText("製品別の作例");
       await page.goBack();
       await expect(page).toHaveURL(url);
-      await expect(page.locator("article #tree")).toBeFocused();
+      const heading = page.locator("article h2#tree");
+      await expect(heading).toBeVisible();
       if (moved) await expectReadingPosition(page, y);
-      else await expectAligned(page);
+      else {
+        await expectAligned(page);
+        await expect(page.locator("html")).toHaveAttribute(
+          "data-zui-chapter-pinned",
+        );
+      }
+      // Motion focuses the replacement heading on a client swap. Native
+      // history can instead restore :target and leave focus on the body.
+      const focus = await heading.evaluate((el) => ({
+        active: document.activeElement === el,
+        native:
+          el.matches(":target") && document.activeElement === document.body,
+      }));
+      expect(focus.active || focus.native).toBe(true);
       for (const size of [desktop, mobile]) {
         await page.setViewportSize(size);
         if (!moved) {
@@ -612,6 +628,11 @@ for (const moved of [false, true]) {
             );
           expect(distance).toBeGreaterThan(1);
         }
+      }
+      if (focus.active && !moved) {
+        await page.keyboard.press("Tab");
+        await expect(heading.locator('a[href="#tree"]')).toBeFocused();
+        await expectAligned(page);
       }
     },
   );
