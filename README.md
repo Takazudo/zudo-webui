@@ -2,7 +2,28 @@
 
 日本語の UI リファレンスです。「淡い灰」のライトとダーク、領域ごとの密度、本文内の UI を実際の画面で確認できます。
 
-## 公開前に配布物から試す
+## npm から導入する
+
+新規アプリでは既存ディレクトリと重ならない名前を指定する。
+
+```sh
+pnpm create @takazudo/zudo-webui my-app
+cd my-app
+pnpm install
+pnpm check
+pnpm build
+pnpm dev
+```
+
+既存アプリでは次のコマンドでライブラリを追加する。部品を使う場合は zfb と zfb-runtime を 10.2.0 に揃える。
+
+```sh
+pnpm add @takazudo/zudo-webui
+```
+
+共通 CSS は `@takazudo/zudo-webui/style.css` を一度読み込む。トークンだけなら `@takazudo/zudo-webui/tokens.css` を選ぶ。部品と型は `@takazudo/zudo-webui`、アイコンは `@takazudo/zudo-webui/icons` から読み込む。
+
+## ローカルで配布物を検証する
 
 Node.js 26.15.0 と pnpm 12.29.0 を使う。ホストのルートで依存を導入し、リポジトリの外に作る専用の一時ディレクトリへ、ライブラリと雛形作成コマンドを別々に梱包する。
 
@@ -25,27 +46,6 @@ pnpm dev
 ```
 
 端末に表示された URL を開く。終了は Ctrl+C。手元での検証用に生成したアプリはライブラリの絶対パスを参照するため、検証中は一時ディレクトリを残す。このパスを製品に持ち込まない。
-
-## 正式公開後に使う
-
-両パッケージの公開が確認できたら、新規アプリでは既存ディレクトリと重ならない名前を指定する。
-
-```sh
-pnpm create @takazudo/zudo-webui my-app
-cd my-app
-pnpm install
-pnpm check
-pnpm build
-pnpm dev
-```
-
-既存アプリでは次のコマンドでライブラリを追加する。部品を使う場合は zfb と zfb-runtime を 10.2.0 に揃える。
-
-```sh
-pnpm add @takazudo/zudo-webui
-```
-
-共通 CSS は `@takazudo/zudo-webui/style.css` を一度読み込む。トークンだけなら `@takazudo/zudo-webui/tokens.css` を選ぶ。部品と型は `@takazudo/zudo-webui`、アイコンは `@takazudo/zudo-webui/icons` から読み込む。
 
 ## Local checks
 

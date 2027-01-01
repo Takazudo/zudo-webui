@@ -67,9 +67,10 @@ test("quick start and checks use scripts supplied by the host", () => {
   );
   const start = read("getting-started/index");
   const guide = start.slice(
-    start.indexOf("## 公開前"),
+    start.indexOf("## npm から導入する"),
     start.indexOf("## 手元で"),
   );
+  expect(guide).toContain("pnpm --dir packages/webui pack");
   expect(guide).toContain("pnpm create @takazudo/zudo-webui my-app");
   expect(guide).toContain("pnpm add @takazudo/zudo-webui");
   expect(readFileSync("README.md", "utf8")).toContain(guide);

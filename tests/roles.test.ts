@@ -144,7 +144,14 @@ test("legacy palette aliases are separate from the stable, ordered ramps", () =>
       manifest.UI_PALETTE_COLORS.some((row) => row.cssVar === legacy),
     ).toBe(false);
   }
+  const families = ["neutral", "brand", "blue", "green", "gold", "red"];
+  expect(manifest.UI_TOKEN_GROUPS.palette.map((group) => group.id)).toEqual(
+    families.map((family) => "zui-" + family),
+  );
   for (const group of manifest.UI_TOKEN_GROUPS.palette) {
+    expect(manifest.UI_PALETTE_COLORS.some((c) => c.group === group.id)).toBe(
+      true,
+    );
     let prior = 1;
     manifest.UI_PALETTE_COLORS.filter((c) => c.group === group.id).forEach(
       (c, i) => {
